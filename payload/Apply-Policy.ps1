@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 <#
 .SYNOPSIS
     Applies the Microsoft security baselines, the kit's overrides and the kit's own

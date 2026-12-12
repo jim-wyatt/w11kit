@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 """Shared download helpers for Get-Updates.py, Get-Installers.py and Get-Baselines.py.
 
 Streams a download to <file>.part while hashing it (SHA-1 and SHA-256), checks

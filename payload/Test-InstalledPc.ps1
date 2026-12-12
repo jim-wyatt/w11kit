@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 <#
 .SYNOPSIS
     Checks the installed system against the kit's success criteria and the
@@ -1262,6 +1264,15 @@ Add-Check 'Logs' "Validate PC runs by itself (settings options.scheduledValidati
 try {
     $psMax = (Get-WinEvent -ListLog 'Microsoft-Windows-PowerShell/Operational' -ErrorAction Stop).MaximumSizeInBytes
     Add-Check 'Logs' 'PowerShell log size 256 MB' $(if ($psMax -ge 256MB) { 'PASS' } else { 'WARN' }) "maximum $([math]::Round($psMax / 1MB)) MB$(if ($psMax -lt 256MB) { ' - set it again in an administrator PowerShell: wevtutil sl Microsoft-Windows-PowerShell/Operational /ms:268435456' })"
+} catch { }
+# The AppLocker logs' size (PostInstall raises EXE and DLL to 256 MB and Packaged
+# app-Execution to 64 MB: at Windows' 1 MB the EXE and DLL log holds minutes of a busy PC).
+try {
+    $alSmall = @(foreach ($al in @(@('Microsoft-Windows-AppLocker/EXE and DLL', 256MB), @('Microsoft-Windows-AppLocker/Packaged app-Execution', 64MB))) {
+        $alMax = (Get-WinEvent -ListLog $al[0] -ErrorAction Stop).MaximumSizeInBytes
+        if ($alMax -lt $al[1]) { "$($al[0]) $([math]::Round($alMax / 1MB)) MB, want $($al[1] / 1MB) MB" }
+    })
+    Add-Check 'Logs' 'AppLocker logs size' $(if ($alSmall.Count) { 'WARN' } else { 'PASS' }) $(if ($alSmall.Count) { "smaller: $($alSmall -join '; ') - set them again in an administrator PowerShell: wevtutil sl `"Microsoft-Windows-AppLocker/EXE and DLL`" /ms:268435456 ; wevtutil sl `"Microsoft-Windows-AppLocker/Packaged app-Execution`" /ms:67108864" } else { 'EXE and DLL 256 MB, Packaged app-Execution 64 MB' })
 } catch { }
 # Sysmon (Windows' built-in System Monitor, enabled by PostInstall with the kit's
 # Sysmon-Config.xml; no row for an image without that file). Found as PostInstall finds

@@ -16,9 +16,10 @@ the PC from the stick, and install. After the install the PC configures itself, 
 result with one click.
 
 > [!NOTE]
-> **Beta: this version has not been installed on a real PC yet.** The ISO builds and passes its
-> hands-off test install in a virtual machine. A real install may find problems the virtual
-> machine can't show: starting from the USB stick, drivers, BitLocker, Wake-on-LAN. So keep a full
+> **Beta: the kit has been installed on one real PC model only** (the reference PC). The ISO
+> builds and passes its hands-off test install in a virtual machine. A real install on your PC
+> may find problems the virtual machine can't show: starting from the USB stick, drivers,
+> BitLocker, Wake-on-LAN. So keep a full
 > backup, prepare your [Plan B](#plan-b-your-way-back) before you install, and don't reuse your
 > backup drive until the new install has worked for a while.
 > [What is tested](../README.md#status-beta).
@@ -145,33 +146,56 @@ Do this first, on your current Windows.
 
 ## Step 2: Get the kit
 
-*About 5 minutes.*
+*About 10 minutes.*
 
 The kit is a folder of scripts. It must end up in **`C:\W11Kit`**, and it must be a
 *[Git](GLOSSARY.md#git) clone* (a copy made with Git, a tool that downloads a project and tracks
 its versions). The build puts a copy of the kit into the ISO with Git, so you can rebuild after
-the reinstall.
+the reinstall. Git also checks the kit's signature *before* you run any of its scripts.
 
-**If you already have Git** (type `git --version` in a Command Prompt; it prints a version
-number): in a Command Prompt (as administrator):
+### Install Git
+
+In a Command Prompt, type `git --version`. If it prints `git version 2.34` or newer, go on to
+[Download and check the kit](#download-and-check-the-kit). If it says *'git' is not recognized*,
+or prints an older version (it can't check the kit's signature):
+
+1. On Git for Windows' release page,
+   [github.com/git-for-windows/git/releases/latest](https://github.com/git-for-windows/git/releases/latest),
+   download the file named `Git-<version>-64-bit.exe` (under **Assets**).
+2. Right-click the downloaded file → **Properties** → **Digital Signatures** tab. The list must
+   show **Johannes Schindelin** (Git for Windows' maintainer signs its installers). Select it and
+   click **Details**: it must say *This digital signature is OK.* Anything else: delete the file
+   and don't run it.
+3. Double-click it, approve the UAC prompt, and keep every default answer.
+
+`Run-Prepare.cmd` in step 3 sees that Git is there and leaves it as it is.
+
+### Download and check the kit
+
+Open a **new** Command Prompt as administrator (a new one finds the Git you just installed), and
+run:
 
 ```
-git clone --branch v0.1.0-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
-git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.0-beta
+git clone --branch v0.1.1-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
+git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.1-beta
 ```
 
-The first line downloads the release `v0.1.0-beta` (the project page lists newer ones: use the
+The first line downloads the release `v0.1.1-beta` (the project page lists newer ones: use the
 newest). **You'll see** a few lines ending with `done.` The second checks the release's signature:
-it prints `Good "git" signature for w11kit-release` and a fingerprint, which must be the one in
-[SECURITY.md](../SECURITY.md#verifying-a-release) on the project's page. Anything else: stop, and
-[report it](../SECURITY.md#reporting-a-vulnerability). Then go on to [step 3](#step-3-prepare-the-pc).
+it prints `Good "git" signature for w11kit-release` and a fingerprint, which must be one of the two
+in [SECURITY.md](../SECURITY.md#verifying-a-release) on the project's page. Anything else: stop, don't
+run anything from the folder, and [report it](../SECURITY.md#reporting-a-vulnerability). Then go on
+to [step 3](#step-3-prepare-the-pc).
 
 **Why as administrator?** The kit decides what goes into your new Windows, so only an
 administrator should be able to change it. The kit locks its folder: other accounts can read it
 but not change it ([folder lock](GLOSSARY.md#folder-lock)).
 
-**If you don't have Git** (the command says *'git' is not recognized*): the kit installs it for
-you in step 3. Until then, use a ZIP download:
+### Only if you can't install Git: the ZIP (not checked)
+
+A ZIP download has no signature. Nothing checks that its files are the project's before
+`Run-Prepare.cmd` runs them as administrator: the check comes at the end of step 3, after they
+have run. Use it only if you can't install Git yourself; `Run-Prepare.cmd` then installs it.
 
 1. On the project's page, choose **Download ZIP**.
 2. In your Downloads folder, right-click the ZIP → **Properties**. If there is an **Unblock** box
@@ -180,7 +204,7 @@ you in step 3. Until then, use a ZIP download:
 4. Open `C:\W11Kit-download`. If you see another folder inside with the same files in it, go into
    it. You should see files such as `Run-Prepare.cmd` and `README.md`.
 
-The last item of step 3 replaces this ZIP copy with a Git clone.
+The last item of step 3 replaces this ZIP copy with a checked Git clone.
 
 **One folder holds everything.** Whatever the kit downloads or makes goes into its
 *[work folder](GLOSSARY.md#work-folder)*, `C:\W11Kit\work`: the updates, your drivers, the logs,
@@ -225,11 +249,13 @@ any key to continue*.
    administrator), so that it finds Git, and run:
 
    ```
-   git clone --branch v0.1.0-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
-   git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.0-beta
+   git clone --branch v0.1.1-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
+   git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.1-beta
    ```
 
-   The second line checks the signature, as in [step 2](#step-2-get-the-kit).
+   The second line checks the signature, as in [step 2](#download-and-check-the-kit). If it
+   isn't good, stop: the ZIP's scripts have already run as administrator, so
+   [report it](../SECURITY.md#reporting-a-vulnerability) and don't build from either folder.
 
    From now on, use `C:\W11Kit`. You can delete `C:\W11Kit-download`; Windows asks for
    administrator approval, because the kit made a locked `work` folder inside it.
@@ -239,8 +265,7 @@ any key to continue*.
 | You see | Do this |
 |---|---|
 | `[BLOCK] Windows edition` … `Home` | Upgrade to Pro (Settings → System → Activation), then run it again |
-| `[BLOCK] Controlled Folder Access` | Windows Security → Virus & threat protection → Ransomware protection → **Controlled folder access: Off**. Run it again ([what this is](GLOSSARY.md#controlled-folder-access)) |
-| `[BLOCK] ASR prevalence rule` | A security rule on this PC blocks the build's tools ([ASR](GLOSSARY.md#asr-attack-surface-reduction)). The line after it says where to change it. If your employer manages this PC, build on another PC |
+| `[BLOCK] Controlled Folder Access: on, set by policy` or `[BLOCK] ASR prevalence rule: Block, set by policy` | A policy on this PC turns on a Defender protection that blocks the build's tools, and the build can't pause it ([Controlled Folder Access](GLOSSARY.md#controlled-folder-access), [ASR](GLOSSARY.md#asr-attack-surface-reduction)). The line after it, starting `->`, says where to change it. If your employer manages this PC, build on another PC. (Turned on in Windows Security instead, the row is `[OK   ]`: `Run-Build.cmd` asks before it pauses the protection for the build) |
 | `[BLOCK] Free space` | Free up space on `C:` and run it again ([what you can delete](TROUBLESHOOTING.md#freeing-space)) |
 | `[WARN ] Virtualization in firmware: off` | The build works, but the test in step 9 needs it. Read [Before any BIOS change](#before-any-bios-change), then turn on *SVM* (AMD) or *Intel Virtualization Technology* (Intel) in the BIOS and run it again ([what this is](GLOSSARY.md#virtualization-svm-vt-x)) |
 | `[FAIL ]` next to a tool | Its download or install failed. Check the internet connection and run it again. The log is in the `work\logs` folder of the kit folder you ran it from |
@@ -497,10 +522,12 @@ If you get stuck, delete `settings.local.json` and start again.
    | It asks | Answer on your first build |
    |---|---|
    | `Update the kit to its newest signed release first? [y/N]` | Press Enter (No). You just downloaded it |
+   | `Build with these old updates anyway? [y/N]` (the kit's list of Windows updates is more than 70 days old) | Press Enter (No): nothing is built. Start `Run-Build.cmd` again and answer `y` to the first question. If the list is still old, `y` here builds with it; Windows Update catches up after the install |
    | `Install them now? [Y/n]` (a build tool is missing) | `Y` |
    | `Download this month's Windows updates (~5 GB), Microsoft's security baselines (~2 MB) and the Git and Python installers (~100 MB) now? [Y/n]` | `Y`. Everything comes from Microsoft's and the tools' official servers, and every file's hash is checked. The question names only what is still missing |
    | `No hardware profile for this PC yet. Make one now from this PC? [Y/n]` (you skipped step 5) | `Y`, unless you build for another PC or want the `generic` profile on purpose |
    | `Collect this PC's drivers now? (Only if this is the PC you will reinstall.) [Y/n]` (you skipped step 6) | `Y`, **only if this is the PC you will reinstall** |
+   | `Pause the protection for this build? [y/N]` (Defender's ransomware protection is on) | Read the lines above it, then `y`. The build turns the protection back on when it ends. Enter (No) stops: nothing is built ([the build PC](reference/CONFIGURATION.md#the-build-pc)) |
 
 3. The preflight follows. It reads the Windows ISO (about a minute) and lists its checks with
    `[OK  ]`, `[NOTE]` or `[FAIL]`. If a line says `[FAIL]`, the build stops with `Pre-flight

@@ -7,26 +7,27 @@ every PC installed from it. Please report problems privately first.
 
 **Don't open a public issue or pull request.** Instead, use the repository's private
 vulnerability reporting: on [https://github.com/jim-wyatt/w11kit](https://github.com/jim-wyatt/w11kit), the *Security* tab →
-*Report a vulnerability*. Only the maintainers see the report.
+*Report a vulnerability*. Only the maintainer sees the report.
 
-Include: the kit commit (`git rev-parse --short HEAD`), the profile id, what you found, how to
+Include: the kit's release (`git -C C:\W11Kit describe --tags`), the profile id, what you found, how to
 reproduce it, and what an attacker gains. Leave out real passwords, `accounts.txt` contents and
 personal data; a description of where a secret appears is enough.
 
 What to expect: an acknowledgement within 7 days, an assessment and a plan within 30 days, and
 credit in [CHANGELOG.md](CHANGELOG.md) when the fix ships, unless you prefer not to be named.
-Please give us a reasonable time to fix the problem before you disclose it.
+Please give the maintainer a reasonable time to fix the problem before you disclose it.
 
-This is a beta maintained in spare time: only the latest commit on the default branch is
-supported. There are no backports.
+This is a beta maintained in spare time: only the newest release is supported, and a fix ships
+in the next release. There are no backports. Published advisories, if any, are under the
+repository's *Security* tab → *Advisories*; there are none so far.
 
 ## Good-faith research
 
-We welcome research on the kit's own scripts and configuration, done on your own PCs and virtual
-machines. If you act in good faith, report privately as described above, avoid harming others
-or their data, and give us reasonable time before you publish, we will not pursue or support
-legal action against you for that research, and we will credit you if you wish. We can only
-speak for this project: this does not authorise testing of Microsoft's, GitHub's or anyone else's
+Research on the kit's own scripts and configuration, done on your own PCs and virtual machines,
+is welcome. If you act in good faith, report privately as described above, avoid harming others
+or their data, and give the maintainer reasonable time before you publish, the project will not
+pursue or support legal action against you for that research, and will credit you if you wish.
+This speaks only for this project: this does not authorise testing of Microsoft's, GitHub's or anyone else's
 products or services, which have their own policies (Microsoft: https://msrc.microsoft.com/).
 
 This is a volunteer project. The response times above are goals, not commitments, and the table
@@ -91,24 +92,61 @@ standard accounts on the build PC: that is what the folder lock is for.
 ### Verifying a release
 
 Releases are git tags `v<version>`, signed with the project's release key, an SSH key
-(fingerprint `SHA256:+pRxQySeKITmU6beE9HVVONgKIsFkerKYeY3xZ5h6gc`). Its public half is in
+(fingerprint `SHA256:+pRxQySeKITmU6beE9HVVONgKIsFkerKYeY3xZ5h6gc`). A second key, kept off the
+maintainer's PC, signs only if the first is lost (`w11kit-release-backup`, fingerprint
+`SHA256:4QzfH2kK0S1I6M/oIMVKdAVpX8W5EBz1qzBUbChN9Ss`). The public halves of both are in
 [config/release-signers](config/release-signers). Check a clone of a release, in a Command Prompt:
 
 ```
-git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.0-beta
+git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.1-beta
 ```
 
-It prints `Good "git" signature for w11kit-release` and the key's fingerprint. Compare that with
-the fingerprint above, as shown on the project's page.
+It prints `Good "git" signature for w11kit-release` (or `w11kit-release-backup`) and the key's
+fingerprint. Compare that with the fingerprints above, as shown on the project's page. Then check that the release was signed
+under its own name: `git -C C:\W11Kit cat-file tag v0.1.1-beta` shows a line `tag v0.1.1-beta`
+(an old release published again under a newer name shows its old name there).
+
+On GitHub, the release's tag also shows **Verified**. That shows only that the signing key is
+registered on the maintainer's GitHub account: whoever controls that account could register
+another key. The fingerprint comparison stays the real check.
 
 `Run-Build.cmd` updates the kit only to the newest release signed by a key in the
 `config\release-signers` the kit **already has**, never by a list the new release brings along. A
 release signed by any other key, or not signed, is refused, and the kit stays as it is
-([scripts/KitUpdate.ps1](scripts/KitUpdate.ps1)).
+([scripts/KitUpdate.ps1](scripts/KitUpdate.ps1)). An update also never goes back: a signed old
+release published again under a newer name is refused (the signature covers the tag's own name),
+and so is a release that does not contain the kit's current version. `dev/Test-KitUpdate.ps1`
+tries each of these against real signed tags, at every commit.
 
 What this proves: the release was signed by a key in that list. It doesn't prove the list itself
 is the project's: that is what comparing the fingerprint, once, when you first download the kit,
-is for. A ZIP download has no signature: clone the release with Git to check it.
+is for. A ZIP download has no signature, and its scripts run before anything is checked: the
+guide installs Git first and clones the release, so the check comes before the kit runs
+([step 2](docs/GUIDE.md#step-2-get-the-kit)).
+
+### If the release key is lost or stolen
+
+The release key is an SSH key on the maintainer's PC, protected by a passphrase. A backup key,
+with its own passphrase, is kept off that PC, encrypted, and every kit from 0.1.1-beta already
+trusts both. A kit trusts only the keys in the `config\release-signers` it already has, so a key
+it doesn't know can't reach it through the update: you take that yourself, by checking the new
+key once, as on the first download.
+
+- **Stolen** (or suspected): the maintainer publishes a security advisory with the new key's
+  fingerprint and makes a release signed with the new key. Until you have checked the new key,
+  don't answer `y` to the kit's update question: a thief who can also publish a tag on the
+  project's repository could sign a release your kit would accept. Then clone the new release
+  afresh and check it against the fingerprint in the advisory and in this file on the project's
+  page.
+- **Lost**: the maintainer signs the next releases with the backup key, which your kit already
+  trusts, so its update keeps working; the release notes say so, and name a new backup key. Only
+  if both keys were lost does a new key have to be checked by hand, as for a stolen one.
+
+A kit never drops a key by itself: the old key stays trusted in every existing copy of the kit,
+on every installed PC too, until you replace that copy with a fresh clone. There is no second
+channel yet: if the maintainer's GitHub account itself were taken over, the advisory and this
+page would be the attacker's too. The fingerprint you compared at your first download is then
+the only thing to trust.
 
 ### How the launchers start PowerShell, and your antivirus
 
@@ -173,9 +211,10 @@ Desktop and Pictures only.
 | The online account is locked, taken over or closed | The online copy is gone or in someone else's hands | Two-step verification on that account; the offline backup |
 | The disk warns before it fails | | The validator's *Disk health* row |
 
-Controlled Folder Access, Windows' own ransomware protection, stays **off** on purpose: it blocks
-the image tool the PC needs to rebuild its own ISO
-([self-hosting](docs/dev/BUILD-INTERNALS.md#self-hosting)).
+Controlled Folder Access, Windows' own ransomware protection, is **on** by default
+(`options.controlledFolderAccess`). It blocks the image tool the PC needs to rebuild its own ISO,
+so a build pauses it, only after you agree, and turns it back on when it ends
+([the build PC](docs/reference/CONFIGURATION.md#the-build-pc)).
 
 ### What the validator watches for you
 

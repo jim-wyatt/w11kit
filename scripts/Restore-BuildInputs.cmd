@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: MIT
+rem SPDX-FileCopyrightText: 2026 The W11Kit contributors
 rem Restores the build inputs from this USB stick onto the PC (elevated): the kit as a Git
 rem clone in C:\W11Kit, everything else in C:\W11Kit\work.
 rem Another folder: give it as the one argument, e.g.  Restore-BuildInputs.cmd D:\W11Kit

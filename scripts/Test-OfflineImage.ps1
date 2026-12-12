@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 <#
 .SYNOPSIS
     Verifies a mounted W11Kit install image with Microsoft's DISM cmdlets

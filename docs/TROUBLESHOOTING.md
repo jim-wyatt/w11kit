@@ -31,7 +31,6 @@ the message names.
 |---|---|---|
 | *Windows protected your PC* or *Open File - Security Warning* when you double-click a `.cmd` file | The kit came as a ZIP from the internet, and Windows marks such files | Click **More info → Run anyway** or **Run**. Better: get the kit with Git ([step 2](GUIDE.md#step-2-get-the-kit)) |
 | `Run-….cmd did not start: the Windows UAC prompt was cancelled or timed out`, or nothing happens | The UAC prompt was cancelled, or it timed out after about 2 minutes | Run it again and click **Yes** |
-| The UAC prompt or an administrator window keeps coming back after you click **Yes**, on a PC installed from the kit | The kit's files from before the fix checked for administrator rights with a command that needs the Server service, which the image turns off | Update the kit (`git pull`). On the installed PC, *Validate PC* and *Enable BitLocker* have the old check: in `C:\ProgramData\W11Kit\Validate-Pc.cmd` and `Enable-BitLocker.cmd` (as administrator, in Notepad), replace `net session` with `fltmc` |
 | `A parameter cannot be found that matches parameter name '…'` | An option is misspelled, no longer exists, or a path with spaces has no double quotes | Check the option ([build options](reference/BUILD-OPTIONS.md#build-options)). Quote paths: `-SourceIso "D:\My ISOs\Win11.iso"` |
 | Your antivirus warns about a `.cmd` file of the kit | The launchers start PowerShell with the script's text instead of a script file, so that they also work where a policy blocks script files. Some scanners dislike that pattern | Open the `.cmd` in Notepad to see what it runs ([the launchers](reference/BUILD-OPTIONS.md#the-launchers)). Allow it only if the kit came from the project's own address |
 | `'git' is not recognized` or `'py' is not recognized`, right after `Run-Prepare.cmd` installed them | The Command Prompt was open before the install | Close it and open a new one |
@@ -46,6 +45,9 @@ the message names.
 | `[DONE ] Defender ASR exclusions left by an interrupted build: removed: …` or `[DONE ] VM-test ISO left behind: deleted …` | An earlier build or VM test was interrupted and left something behind. The kit has cleaned it up | Nothing |
 | `[BLOCK] Controlled Folder Access: on, set by policy …` | Defender's ransomware protection blocks the tool that edits the image, and a policy sets it, so the build can't pause it | Set it to Not configured or Audit where the policy comes from, or build on another PC. Set by the kit's image instead, `Run-Build.cmd` asks to pause it ([The build PC](reference/CONFIGURATION.md#the-build-pc)) |
 | `[BLOCK] ASR prevalence rule: Block, set by policy …` | A Defender rule blocks programs that few people run, including the build's own tools, and a policy sets it | Set that rule to Audit or Not configured where the message says. On a work-managed PC, build on another PC |
+| `[NOTE] Defender Controlled Folder Access is on (it blocks DISM while servicing): …` in the check before the build | The protection is on, as on a PC installed from the kit. A build pauses it only after you agree | Nothing. Without `-Preflight`, `Run-Build.cmd` asks `Pause the protection for this build? [y/N]` |
+| `[FAIL] Defender Controlled Folder Access can be paused for the build  on, set by policy …` | As the `[BLOCK] Controlled Folder Access` row above: a policy sets it | Set it to Not configured or Audit where the policy comes from, or build on another PC |
+| `Stopped: nothing was built, and the protection stays on.` | You answered Enter or `n` to `Pause the protection for this build? [y/N]` | Start `Run-Build.cmd` again and answer `y` when you are ready ([The build PC](reference/CONFIGURATION.md#the-build-pc)) |
 | `Defender's Controlled Folder Access or ASR prevalence rule is on … pass -PauseDefenderProtection` | `Build-Iso.ps1` was started directly on a PC with the protection on | Use `Run-Build.cmd`, which asks, or pass `-PauseDefenderProtection` yourself |
 | `Defender protection NOT restored …` | The build couldn't turn the protection back on | Run the next build or `Run-Prepare.cmd`; or in an administrator PowerShell: `Set-MpPreference -EnableControlledFolderAccess Enabled` |
 | `[BLOCK] Free space on C:` | The build needs 80 GB free | [Freeing space](#freeing-space), or build on a bigger drive with `-WorkRoot` ([disk space](reference/BUILD-OPTIONS.md#disk-space)) |
@@ -55,6 +57,14 @@ the message names.
 | `[FAIL ] Git for Windows` (or Python, ADK) after `Install them now?` | A download or install failed | Check the internet connection and run `Run-Prepare.cmd` again. The log is `C:\W11Kit\work\logs\install-<tool>-<time>.log` |
 | `READY after a restart: restart Windows to finish enabling Hyper-V.` | Hyper-V was turned on | Restart Windows before the VM test |
 | `NOT READY: … item(s) block the build (marked BLOCK or FAIL above).` | At least one row above it is `BLOCK` or `FAIL` | Fix those rows (each has a line starting `->` that says how) and run it again |
+
+### Updating the kit (Run-Build.cmd's first question)
+
+| What you see | What it means | What to do |
+|---|---|---|
+| `… is not signed by a key this kit trusts (config\release-signers): not installed, the kit stays as it is.` | The newest release on the project's page isn't signed with the release key | Build with the kit as it is. Report it ([SECURITY.md](../SECURITY.md#reporting-a-vulnerability)) |
+| `… is the signed release '…' under another name: not installed, the kit stays as it is.` | An older release was published again under a newer version number: an attempt to take your kit back to an older version | Build with the kit as it is. Report it ([SECURITY.md](../SECURITY.md#reporting-a-vulnerability)) |
+| `… does not contain this kit's current version (it is older, or from another history): not installed, the kit stays as it is.` | The newest release isn't a later version of the kit you have. Also shown when you made commits of your own in `C:\W11Kit` | Commits of your own: check the release ([verifying a release](../SECURITY.md#verifying-a-release)) and move to it with Git yourself. If the project has announced that it rewrote its history: clone the release afresh into a new folder and check it. Otherwise build with the kit as it is and report it |
 
 ### The check before the build (preflight): Windows ISO, settings, profile
 
@@ -321,7 +331,7 @@ rather than on a `check` text.
 | WARN `No restart pending for updates` | Updates are installed but not active yet | Start → Power → **Restart** (not Shut down) |
 | WARN `Overrides and kit policies: every value in effect` or `Security options the kit sets` | A setting the kit made has another value now | Put the kit's settings back ([changing a setting later](reference/SECURITY-BASELINE.md#changing-a-setting-later)). The row names the values |
 | WARN `Services the kit disables` | A service the image switches off is on again | PowerShell (as administrator): `Set-Service <name> -StartupType Disabled; Stop-Service <name>` |
-| WARN `WPAD off and strict signature check on`, `PowerShell log size 256 MB`, `Outbound SMB to the Internet blocked (firewall rule)`, `WSL firewall (Hyper-V firewall) on, inbound blocked` | One of the kit's settings was changed back | Run the command the row shows |
+| WARN `WPAD off and strict signature check on`, `PowerShell log size 256 MB`, `AppLocker logs size`, `Outbound SMB to the Internet blocked (firewall rule)`, `WSL firewall (Hyper-V firewall) on, inbound blocked` | One of the kit's settings was changed back | Run the command the row shows |
 | WARN `Firewall on for every network type` | Windows Firewall is off for a network type | Windows Security → Firewall & network protection: turn it on |
 | WARN `Removed apps not reinstalled` | The Store put a removed app back, or you installed it | A note only ([removed apps](reference/REMOVED-APPS.md#if-a-removed-app-comes-back)) |
 | WARN `No second hardening tool` | Another hardening tool is installed. Its settings may conflict with this image | Uninstall it ([other hardening tools](reference/SECURITY-BASELINE.md#other-hardening-tools)), then put the kit's settings back ([changing a setting later](reference/SECURITY-BASELINE.md#changing-a-setting-later)) |

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 <#
 .SYNOPSIS
     Builds the customized Windows 11 Pro ISO for one hardware profile
@@ -159,7 +161,7 @@ $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIden
 if (-not $isAdmin -and -not $Preflight) { throw 'Run elevated (use Run-Build.cmd).' }
 
 if ([Environment]::OSVersion.Version.Build -lt 26100) {
-    throw "Build host is Windows build $([Environment]::OSVersion.Version.Build); servicing a 26H2 image needs a 24H2+ host (its DISM)."
+    throw "Build host is Windows build $([Environment]::OSVersion.Version.Build); servicing a 26H2 image needs a 24H2+ host (its DISM). Update Windows on this PC first (Settings > Windows Update), or build on another PC."
 }
 # x64 only: the answer file, the ADK tools and the image are all amd64. Win32_Processor
 # reports the real processor (9 = x64, 12 = ARM64) even to an emulated x64 PowerShell.
@@ -860,10 +862,15 @@ try {
 } catch { $stageOk = $false; $stageErr = $_.Exception.Message }
 Check 'Security template and Start layout can be staged for these settings' $stageOk $stageErr
 foreach ($f in 'scripts\Test-OfflineImage.ps1', 'scripts\Install-BuildTools.ps1', 'scripts\Import-Baseline.py', 'scripts\kitfetch.py') { Check $f (Test-Path (Join-Path $KitRoot $f)) '' }
-# Defender Controlled Folder Access blocks DISM's writes to the mounted image
+# Defender Controlled Folder Access blocks DISM's writes to the mounted image. On as a Defender
+# preference (as the kit's image sets it), the build pauses it with -PauseDefenderProtection;
+# set by policy, a build cannot pause it (the same test as Prepare-BuildPc.ps1).
 $mpp = try { Get-MpPreference } catch { $null }
 $cfa = $mpp.EnableControlledFolderAccess
-Check 'Defender Controlled Folder Access off on this build PC' ($cfa -ne 1) "EnableControlledFolderAccess=$cfa (it blocks DISM while servicing)"
+$cfaPolicy = $null -ne (Get-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\Controlled Folder Access' -ErrorAction SilentlyContinue).EnableControlledFolderAccess
+if ($cfa -eq 1 -and $cfaPolicy) { Check 'Defender Controlled Folder Access can be paused for the build' $false 'on, set by policy (it blocks DISM while servicing, and a build cannot pause it): set it to Not configured or Audit where the policy comes from, or build on another PC' }
+elseif ($cfa -eq 1) { Write-Host "  [NOTE] Defender Controlled Folder Access is on (it blocks DISM while servicing): $(if ($PauseDefenderProtection) { 'the build pauses it and turns it back on when it ends.' } else { 'a build pauses it only with your consent. Run-Build.cmd asks; started directly, pass -PauseDefenderProtection.' })" -ForegroundColor Yellow }
+else { Check 'Defender Controlled Folder Access off on this build PC' $true "EnableControlledFolderAccess=$cfa" }
 # ASR "copied or impersonated system tools" (not in the Microsoft baseline) blocks
 # poqexec.exe running from the mounted image: Add-WindowsPackage 0x80070005.
 $asrIds = @($mpp.AttackSurfaceReductionRules_Ids | ForEach-Object { "$_".ToLower() })

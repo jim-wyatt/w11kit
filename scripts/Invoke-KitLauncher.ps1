@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 <#
 .SYNOPSIS
     The common part of the kit's .cmd launchers (Run-Build, Run-Harvest, Run-Prepare,
@@ -64,9 +66,13 @@
                     this PC's drivers now? (Only if this is the PC you will reinstall.)
                     [Y/n]" (scripts\Invoke-DriverHarvest.ps1). Not asked for a profile
                     of another PC model.
-                 A "no" or a failed step goes on to the build, whose pre-flight reports
-                 what is missing. Questions 5 and 6 are skipped (as "no") when nobody
-                 can answer (no interactive console).
+                 7. Defender's ransomware protection, when Controlled Folder Access or
+                    the ASR prevalence rule is on: "Pause the protection for this build?
+                    [y/N]" (no: nothing is built; yes: the build gets
+                    -PauseDefenderProtection).
+                 A "no" (questions 3 to 6) or a failed step goes on to the build, whose
+                 pre-flight reports what is missing. Questions 5 and 6 are skipped (as
+                 "no") when nobody can answer (no interactive console).
                  After a build that succeeded: a line to keep the ISO private, then,
                  when Hyper-V is enabled, "Test this ISO in a virtual machine now (about
                  30 minutes)? [Y/n]" (scripts\Test-IsoInHyperV.ps1 -IsoPath <the ISO>;

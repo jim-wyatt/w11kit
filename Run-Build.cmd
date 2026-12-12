@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: MIT
+rem SPDX-FileCopyrightText: 2026 The W11Kit contributors
 rem Elevated launcher for scripts\Build-Iso.ps1. Options pass through, e.g. -Profile legion-t5,
 rem -Preflight, -SourceIso "D:\My ISOs\Win11_English_x64.iso".
 rem Loads the scripts as scriptblocks so they run even where a policy blocks .ps1 files.
@@ -10,6 +12,7 @@ rem  - the downloads the work folder lacks (this month's updates, Microsoft's se
 rem    the Git/Python installers): "Download ... now? [Y/n]";
 rem  - a hardware profile, when none fits this PC: "Make one now from this PC? [Y/n]";
 rem  - this PC's drivers, when none are collected: "Collect this PC's drivers now? ... [Y/n]";
+rem  - Defender's ransomware protection, when it is on: "Pause the protection for this build? [y/N]";
 rem  - after the build: "Test this ISO in a virtual machine now (about 30 minutes)? [Y/n]".
 rem Silent when everything is there. Build-Iso.ps1 itself never asks. The image never has the tools.
 rem -ThisPcLocale: this PC's keyboard, formats, time zone and home location are read as the account

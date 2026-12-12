@@ -1,5 +1,8 @@
 # The keys that sign W11Kit releases (git tags v<version>), in the allowed_signers format of
 # ssh-keygen. Run-Build.cmd updates the kit only to a release signed by a key listed here, in the
-# copy of this file the kit already has (SECURITY.md, "Verifying a release"). Fingerprint:
-# SHA256:+pRxQySeKITmU6beE9HVVONgKIsFkerKYeY3xZ5h6gc
+# copy of this file the kit already has (SECURITY.md, "Verifying a release"). Fingerprints:
+# w11kit-release         SHA256:+pRxQySeKITmU6beE9HVVONgKIsFkerKYeY3xZ5h6gc  (signs the releases)
+# w11kit-release-backup  SHA256:4QzfH2kK0S1I6M/oIMVKdAVpX8W5EBz1qzBUbChN9Ss  (kept off the PC;
+#                        signs only if the first key is lost)
 w11kit-release namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDAreytbl/cUFRWNIGyxQxODf8ebtMtFFKMxsWqIIU16
+w11kit-release-backup namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC8QB35VG7x33bWoRMY5WIebYccYRaH4S8kM7/fA+mlP

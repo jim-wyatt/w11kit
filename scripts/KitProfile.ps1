@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 <#
 .SYNOPSIS
     Hardware-profile helpers shared by Build-Iso.ps1 and Invoke-DriverHarvest.ps1

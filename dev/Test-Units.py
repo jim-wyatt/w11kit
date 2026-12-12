@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 """Unit tests for the kit's pure Python logic (standard library only):
 
     python3 dev/Test-Units.py
@@ -7,6 +9,8 @@ Import-Baseline.py: the Registry.pol reader and writer (byte-identical round tri
 delete markers, odd data kept as hex), the security-template merge (later wins per entry,
 section names without regard to case) and the audit CSV merge (later wins per subcategory).
 Get-Updates.py: the catalog result parsing and the choice of the newest month.
+dev/Get-ReleaseEvidence.py: only a passed test of the released commit, and nothing private in
+the output.
 
 No network, no files outside a temporary folder. dev/Test-KitSyntax.sh and the lint
 workflow run it.
@@ -21,9 +25,9 @@ KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
 
 
-def load(name):
+def load(name, folder='scripts'):
     """A script with a dash in its name, as a module (its main() does not run)."""
-    path = os.path.join(KIT, 'scripts', name)
+    path = os.path.join(KIT, folder, name)
     spec = importlib.util.spec_from_file_location(name.replace('-', '_').replace('.py', ''), path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -32,6 +36,7 @@ def load(name):
 
 ib = load('Import-Baseline.py')
 gu = load('Get-Updates.py')
+ev = load('Get-ReleaseEvidence.py', 'dev')
 
 
 def u16(s):
@@ -186,6 +191,68 @@ class UpdateCatalog(unittest.TestCase):
     def test_build_key_orders_builds_as_numbers(self):
         self.assertGreater(gu.build_key('26300.10000'), gu.build_key('26300.9700'))
         self.assertEqual(gu.build_key(None), (0,))
+
+
+class ReleaseEvidence(unittest.TestCase):
+    MANIFEST = {
+        'profile': 'test-pc', 'profileName': 'Test PC', 'builtVersion': '10.0.26300.1',
+        'updates': ['windows11.0-kb1-x64_aa.msu'], 'securityBaselines': ['B.zip (SHA-256 00)'],
+        'verification': 'passed (logs\\verify.txt)', 'bootVerification': 'passed (logs\\b.txt)',
+        'sourceIso': 'C:\\Users\\Someone\\Downloads\\w.iso',
+        'computerName': {'name': 'TEST-PC'},
+        'builtinAccounts': {'administrator': 'Renamedadmin', 'guest': 'Renamedguest'},
+        'settings': {'computerName': 'TEST-PC',
+                     'accounts': {'admin': 'Owneradmin', 'user': 'Owneruser', 'expectedExtra': ['ci-account']}},
+    }
+    LOG = ('[21:00:00] Creating VM\n\n================ VM TEST SUMMARY (Hyper-V) ================\n'
+           'ISO: w.iso\nPostInstall finished: x  kit=build (git 0123abc)\n'
+           'Validation: 0 unexpected FAIL/WARN\n\nWindows Setup errors (setuperr.log):\n  C:\\x\n')
+    RESULT = 'started x\nRESULT: PASS\nfinished 2026-12-11T21:29:57\n'
+
+    def test_passed_test_gives_clean_evidence(self):
+        text = ev.evidence('1.0', self.RESULT, self.LOG, self.MANIFEST)
+        self.assertIn('RESULT: PASS', text)
+        self.assertIn('Validation: 0 unexpected FAIL/WARN', text)
+        self.assertNotIn('Setup errors', text)
+        self.assertNotIn('0123abc', text)          # a private commit hash
+        self.assertEqual(ev.check(text, ev.secrets_of(self.MANIFEST)), [])
+
+    def test_failed_test_is_refused(self):
+        with self.assertRaises(ValueError):
+            ev.evidence('1.0', 'RESULT: FAIL\n', self.LOG, self.MANIFEST)
+        with self.assertRaises(ValueError):
+            ev.evidence('1.0', 'started x\n', self.LOG, self.MANIFEST)
+
+    def test_private_values_are_caught(self):
+        secrets = ev.secrets_of(self.MANIFEST)
+        for word in ('Renamedadmin', 'renamedguest', 'Owneruser', 'ci-account'):
+            self.assertTrue(ev.check('a line with %s in it' % word, secrets), word)
+        self.assertTrue(ev.check('see C:\\ProgramData\\x', secrets))
+        self.assertEqual(ev.check('Profile: test-pc; config\\vm-expected.json', secrets), [])
+        for path in ('C:/Users/x', '\\\\server\\share', '/mnt/c/W11Kit', '/home/0test'):
+            self.assertTrue(ev.check('at %s' % path, secrets), path)
+        self.assertTrue(ev.check('kit=build (git 0123abc)', ev.secrets_of(dict(self.MANIFEST, kitRevision='b (git 0123abc)'))))
+        # whole words: a private value inside a longer word is not a hit
+        self.assertEqual(ev.check('Owneruserland', secrets), [])
+
+    def test_only_the_released_commit(self):
+        m = dict(self.MANIFEST, kitRevision='build-1 (git 0123abc)')
+        self.assertEqual(ev.check_commit(m, '0123abcdef0123abcdef0123abcdef0123abcdef'), '')
+        self.assertTrue(ev.check_commit(m, '9999999999'))
+        self.assertTrue(ev.check_commit(dict(self.MANIFEST), '0123abc'))   # no commit named
+
+    def test_deny_list_rules(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            deny, allow = os.path.join(d, 'deny'), os.path.join(d, 'allow')
+            with open(deny, 'w') as f:
+                f.write('# comment\nsecret-host\nCASE:UPPER\n')
+            with open(allow, 'w') as f:
+                f.write('secret-host.example\n')
+            self.assertEqual(ev.denied('a Secret-Host here', deny, allow), ['deny-list line 2'])
+            self.assertEqual(ev.denied('see secret-host.example', deny, allow), [])
+            self.assertEqual(ev.denied('upper only in CAPS: UPPER', deny), ['deny-list line 3'])
+            self.assertEqual(ev.denied('upper in lower case', deny), [])
 
 
 if __name__ == '__main__':

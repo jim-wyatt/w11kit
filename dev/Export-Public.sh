@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 # The public export: writes the tree of one commit into an empty folder, without the private
 # paths, and checks that nothing private is left in it. Runs in WSL or Linux. No network,
 # changes nothing in this repository, creates no commit and pushes nothing: when the checks
-# pass, it prints the commands that make the single-commit public history.
+# pass, it prints the commands that publish the release as one commit, through a pull request.
 #
 #   dev/Export-Public.sh <target-dir> [options]
 #   dev/Export-Public.sh --check-only [options]
@@ -49,7 +51,7 @@ BINARY_OK=()
 TOP_HIDDEN_OK=(.github .gitattributes .gitignore)
 MAX_BYTES=1048576
 AUTHOR_NAME='W11Kit contributors'
-TAG='v0.1.0-beta'
+TAG='v0.1.1-beta'
 
 usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; }
 refuse() { echo "Export-Public: $*" >&2; exit 2; }
@@ -222,7 +224,9 @@ while IFS= read -r line || [[ -n $line ]]; do
     for f in "${FILES[@]}"; do
         grep -q -E "${opt[@]}" -e "$pat" <<<"$f" && violation "$f: (file name) <$line>"
     done
-    if [[ -n $author_email ]] && grep -q -E "${opt[@]}" -e "$pat" <<<"$author_email"; then
+    # The author address too, with the allow-list's exact strings cut first (like the text)
+    am=$author_email; for a in "${ALLOW[@]}"; do am=${am//"$a"/}; done
+    if [[ -n $author_email ]] && grep -q -E "${opt[@]}" -e "$pat" <<<"$am"; then
         violation "--author-email: <$line>"
     fi
 done <"$deny_file"
@@ -361,24 +365,37 @@ EOF
 [[ -n $author_email ]] || echo "No --author-email given: replace <author e-mail> below (for example 12345678+name@users.noreply.github.com)."
 cat <<EOF
 
-To create the single-commit history (author and committer '$AUTHOR_NAME', no personal name,
-no local time zone, not signed with your key):
+To publish it as one commit on top of the public main, through a pull request (author and
+committer '$AUTHOR_NAME', no personal name, no local time zone; docs/dev/MAINTAINING.md,
+"Publishing a release"):
 
-  cd $q
-  git init -b main
+  git clone $url $q.public
+  cd $q.public
+  git switch -c release/${TAG#v}
+  git rm -rq -- .
+  cp -a $q/. .
   git add -A
-  TZ=UTC GIT_AUTHOR_NAME='$AUTHOR_NAME' GIT_AUTHOR_EMAIL='$mail' GIT_COMMITTER_NAME='$AUTHOR_NAME' GIT_COMMITTER_EMAIL='$mail' git -c commit.gpgsign=false commit -m 'W11Kit ${TAG#v}: first public release'
-  git log --format='%an <%ae> | %cn <%ce> | %ad'      # check: one commit, the neutral name twice
-  git status --short                                  # check: prints nothing
+  # Outside contributors in this release: add  -m 'Co-authored-by: Name <address>'  for each
+  TZ=UTC GIT_AUTHOR_NAME='$AUTHOR_NAME' GIT_AUTHOR_EMAIL='$mail' GIT_COMMITTER_NAME='$AUTHOR_NAME' GIT_COMMITTER_EMAIL='$mail' git -c commit.gpgsign=false commit -m 'W11Kit ${TAG#v}'
+  git log -2 --format='%an <%ae> | %cn <%ce> | %ad'   # check: the neutral name on the new commit
+  git diff --stat origin/main                        # the whole release: read it
+  git push -u origin release/${TAG#v}
 
-The signed release tag, with the project's release key (config/release-signers; it asks for the
-key's passphrase), and its check:
+Then open the pull request on GitHub and wait for its checks. Don't press a merge button: it
+would write a new commit under your account. Land the reviewed commit itself, as a fast-forward
+(the main ruleset's bypass; GitHub then marks the pull request merged), and check that main is
+that commit:
+
+  git push origin release/${TAG#v}:main
+  git fetch origin && [ "\$(git rev-parse origin/main)" = "\$(git rev-parse HEAD)" ] && echo 'main is the reviewed commit'
+
+On it, the signed release tag with the project's release key (config/release-signers; it asks
+for the key's passphrase), its check, and the push:
 
   TZ=UTC GIT_COMMITTER_NAME='$AUTHOR_NAME' GIT_COMMITTER_EMAIL='$mail' git -c gpg.format=ssh -c user.signingkey=\$HOME/.ssh/w11kit-release tag -s $TAG -m 'W11Kit ${TAG#v}'
   git -c gpg.ssh.allowedSignersFile=config/release-signers verify-tag $TAG
+  git push origin $TAG
 
-The GitHub remote (create the empty repository on GitHub first; this script never pushes):
-
-  git remote add origin $url
-  # when you have checked everything:  git push -u origin main   (and: git push origin $TAG)
+Last, the GitHub release: a draft from the tag with the CHANGELOG section as its notes, published
+when it is checked (releases are immutable).
 EOF

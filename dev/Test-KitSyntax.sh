@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 # Fast syntax gate for the kit (WSL; seconds, no admin, changes nothing). Run it
 # before every commit.
-#   *.ps1        Windows PowerShell 5.1's own parser (powershell.exe, one call)
+#   *.ps1        Windows PowerShell 5.1's own parser (powershell.exe, one call), then
+#                dev/Test-KitUpdate.ps1 (the updater against real signed tags)
 #   *.py         python3 -m py_compile (bytecode into a temp dir, not the repo)
 #   *.sh         bash -n; shellcheck too if installed (warnings shown, not fatal)
 #   config/*.json, config/baselines/**.json (the baseline pins), private/*.json (when the
@@ -10,7 +13,8 @@
 #   *.md         dev/Test-DocLinks.py: every relative link and #anchor resolves
 # Files: tracked plus new untracked ones (not ignored); in a folder that is not a git
 # checkout (the public export's tree), every file under it. Exit 0 only if no errors.
-# W11KIT_SKIP_PS=1        skips the PowerShell parse (CI's Linux job; the Windows job parses them).
+# W11KIT_SKIP_PS=1        skips the PowerShell parse and the updater test (CI's Linux job; the
+#                         Windows job runs both).
 # W11KIT_SKIP_DOCLINKS=1  skips the link check (dev/Export-Public.sh runs it as its own check).
 set -uo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -63,6 +67,15 @@ exit [Math]::Min(\$n, 255)"
         rc=$?   # pipefail: powershell.exe's exit code = number of errors (capped at 255)
         [[ -n $out ]] && echo "$out"
         (( rc )) && errors=$((errors + rc))
+        # The updater against real signed tags (dev/Test-KitUpdate.ps1, a few seconds)
+        if [[ -f dev/Test-KitUpdate.ps1 && -f scripts/KitUpdate.ps1 ]]; then
+            t=$(wslpath -w "$REPO/dev/Test-KitUpdate.ps1" | sed "s/'/''/g"); k=$(wslpath -w "$REPO" | sed "s/'/''/g")
+            enc=$(printf '%s' "\$ProgressPreference = 'SilentlyContinue'; & ([scriptblock]::Create([IO.File]::ReadAllText('$t'))) -KitRoot '$k'; exit \$LASTEXITCODE" | iconv -f utf-8 -t utf-16le | base64 -w0)
+            out=$(cd /mnt/c && "$pwsh51" -NoProfile -NonInteractive -EncodedCommand "$enc" 2>&1 | tr -d '\r')
+            rc=$?
+            if (( rc )); then echo "$out"; fail 'updater test: dev/Test-KitUpdate.ps1 failed'
+            else echo "updater test: $(grep -c '^PASS' <<<"$out") checks passed (dev/Test-KitUpdate.ps1)"; fi
+        fi
     fi
 fi
 
@@ -117,6 +130,20 @@ if [[ ${W11KIT_SKIP_DOCLINKS:-} != 1 ]]; then
         fail 'docs: dev/Test-DocLinks.py found broken links'
     fi
 fi
+
+# --- Licence headers ----------------------------------------------------------------------
+# Every code file starts with the two SPDX lines (after a shebang, '@echo off' or an XML
+# declaration): see CONTRIBUTING.md, "Licence of contributions".
+nohdr=()
+for f in "${FILES[@]}"; do
+    case $f in
+        *.ps1|*.py|*.sh|*.cmd|*.xml|.github/*.yml|*/workflows/*.yml) ;;
+        *) continue ;;
+    esac
+    [[ -f $f ]] || continue
+    head -n 4 -- "$f" | grep -q 'SPDX-License-Identifier: MIT' || nohdr+=("$f")
+done
+for f in "${nohdr[@]}"; do fail "$f: no SPDX licence header in its first lines (SPDX-License-Identifier: MIT)"; done
 
 # --- Release placeholders ---------------------------------------------------------------
 # The repository URL and the security contact are filled in; none may come back (private/ is

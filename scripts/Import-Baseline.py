@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 """Imports a Microsoft security baseline (Security Compliance Toolkit zip) as data.
 
 The kit carries no Microsoft file, no baseline setting and no LGPO.exe. It carries the

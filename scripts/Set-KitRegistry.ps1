@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 <#
 .SYNOPSIS
     Registry customizations for the W11Kit image (privacy, consumer
@@ -393,6 +395,18 @@ $values = @(
     # answers from whoever shouts first on the local network. Costs automatic printer
     # discovery and .local names (add printers by IP address).
     S SOFTWARE 'SOFTWARE\Policies\Microsoft\Windows NT\DNSClient' 'EnableMDNS' 0 'Network' 'Multicast DNS (mDNS) name resolution off'
+    # Link-Layer Topology Discovery allowed on no network (LinkLayerTopologyDiscovery.admx).
+    # Disabled is not off: its help text says "If you disable or do not configure this policy
+    # setting, the default behavior of LLTDIO will apply". So both policies are Enabled with
+    # operation not allowed on a domain or public network and prohibited on a private one.
+    S SOFTWARE 'SOFTWARE\Policies\Microsoft\Windows\LLTD' 'EnableLLTDIO' 1 'Network' 'LLTD mapper: policy on, with the options below'
+    S SOFTWARE 'SOFTWARE\Policies\Microsoft\Windows\LLTD' 'AllowLLTDIOOnDomain' 0 'Network' 'LLTD mapper: not on a domain network'
+    S SOFTWARE 'SOFTWARE\Policies\Microsoft\Windows\LLTD' 'AllowLLTDIOOnPublicNet' 0 'Network' 'LLTD mapper: not on a public network'
+    S SOFTWARE 'SOFTWARE\Policies\Microsoft\Windows\LLTD' 'ProhibitLLTDIOOnPrivateNet' 1 'Network' 'LLTD mapper: not on a private network'
+    S SOFTWARE 'SOFTWARE\Policies\Microsoft\Windows\LLTD' 'EnableRspndr' 1 'Network' 'LLTD responder: policy on, with the options below'
+    S SOFTWARE 'SOFTWARE\Policies\Microsoft\Windows\LLTD' 'AllowRspndrOnDomain' 0 'Network' 'LLTD responder: not on a domain network'
+    S SOFTWARE 'SOFTWARE\Policies\Microsoft\Windows\LLTD' 'AllowRspndrOnPublicNet' 0 'Network' 'LLTD responder: not on a public network'
+    S SOFTWARE 'SOFTWARE\Policies\Microsoft\Windows\LLTD' 'ProhibitRspndrOnPrivateNet' 1 'Network' 'LLTD responder: not on a private network'
     # WPAD (automatic proxy discovery) off for everything that uses WinHTTP (Microsoft
     # Learn: "Disable HTTP proxy auth features", Windows 10 1809+). Not a policy path:
     # written directly. A network that hands out its proxy by WPAD needs it set by hand.

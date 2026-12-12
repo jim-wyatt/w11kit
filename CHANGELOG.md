@@ -3,6 +3,52 @@
 Notable changes to W11Kit, newest first. What the kit is and how to use it:
 [README.md](README.md).
 
+## 0.1.1-beta: December updates and polish (2026-12-12)
+
+Nothing in this release is breaking: update the kit and build as before.
+
+**Windows build:** 26300.10253, from the pins in `config/updates.json`: cumulative update
+KB5143899, .NET Framework KB5137299, Safe OS KB5135568, Setup KB5135609. Tested with a build and
+the Hyper-V VM test (`RESULT: PASS`) for the `legion-t5` and `generic` profiles.
+
+- **A build on a PC installed from the kit should start.** The image turns Defender's
+  Controlled Folder Access on, and the pre-flight failed on it before the build reached the
+  pause that `Run-Build.cmd` asks for. Now only a value set by policy stops the build; a
+  preference is a note, and the build pauses it with your consent. Not yet proven on such a PC
+  ([status](docs/dev/TESTING.md#status)).
+- **The kit's update never goes back.** `Run-Build.cmd`'s update now moves from a pre-release to
+  its final release, and refuses an old signed release published again under a newer name, and
+  a release that does not contain the kit's current version
+  ([verifying a release](SECURITY.md#verifying-a-release)).
+- **A second release key**: `config/release-signers` now also trusts a backup key
+  (`w11kit-release-backup`, fingerprint `SHA256:4QzfH2kK0S1I6M/oIMVKdAVpX8W5EBz1qzBUbChN9Ss`), kept
+  off the maintainer's PC. It signs only if the first key is lost, so the kit's update keeps
+  working then ([if the release key is lost or stolen](SECURITY.md#if-the-release-key-is-lost-or-stolen)).
+- **The guide checks the kit before it runs.** Step 2 now installs Git first and clones and checks
+  the signed release before any of the kit's scripts run. The ZIP download stays for those who
+  can't install Git, marked as not checked.
+- **Test evidence with each release**: the release carries a summary of each passed VM test
+  (the Windows build, the update files, the baselines with their SHA-256, the image checks and
+  the graded results), one file per tested profile.
+- **PowerShell analysis on every change**: the public lint checks run Microsoft's
+  PSScriptAnalyzer over every script (pinned and signature-checked).
+- **Quieter on the local network**: Link-Layer Topology Discovery (network mapping) is allowed
+  on no network, next to mDNS, LLMNR and NetBIOS, which were already off.
+- **AppLocker keeps its history**: its EXE and DLL log grows from 1 MB, a few minutes of a busy
+  PC, to 256 MB, and its packaged-app log to 64 MB; the validator checks both.
+- **Clearer messages**: an old build host and a failed driver archive now say what to do next.
+- **The guide matches the build**: the question about pausing Defender's protection is in the
+  guide's question table, and the docs say that the image turns Controlled Folder Access on.
+- **Licence headers**: every script and workflow file starts with an SPDX licence line
+  (`SPDX-License-Identifier: MIT`).
+- **The project page**: badges for the lint checks, the release, the licence and the OpenSSF
+  Scorecard, a weekly Scorecard rating of the repository's security practices, and the weekly
+  update check adds newer updates to its open issue.
+- **How the project works, in the open**: `GOVERNANCE.md` (one maintainer, what stands in for a
+  second reviewer, what happens if the maintainer is gone), how an accepted pull request reaches
+  a release (CONTRIBUTING), what to do if the release key is lost or stolen (SECURITY.md), and
+  only the newest release is supported.
+
 ## 0.1.0-beta: first public release (2026-11-12)
 
 The kit builds a Windows 11 Pro 26H2 install ISO for your own PC from the Windows that PC runs

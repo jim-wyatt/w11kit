@@ -62,7 +62,8 @@ The steps:
      imports it anyway);
    - Python 3 is installed (the build imports the baselines with it);
    - the kit's own templates and payload files; `config\autounattend.xml` parses;
-   - Controlled Folder Access is off; free space; `oscdimg` is found and signed by the pinned
+   - Controlled Folder Access is not turned on by a policy (on as a preference is a `[NOTE]`:
+     the build pauses it with `-PauseDefenderProtection`); free space; `oscdimg` is found and signed by the pinned
      signer;
    - for a profile whose `productKey` is `firmware`: this PC's firmware key is a Pro key;
    - for a real build: `DriverExport.zip`, the build-tool installers (SHA-256) and a Git that can
@@ -352,20 +353,20 @@ What makes that work:
 - **Nothing in the image blocks a build**: the next section.
 
 The validator's **Self-hosting** rows catch a regression on the installed PC: Controlled Folder
-Access on is a FAIL, the ASR prevalence rule in Block or Warn is a WARN. Its *No Defender
-exclusions left behind* row WARNs when an interrupted build left its exclusions.
+Access set by policy (a build can't pause it) is a FAIL, and so is an ASR rule that a policy
+sets to Block or Warn. Its *No Defender exclusions left behind* row WARNs when an interrupted build left its exclusions.
 
 This path is not proven yet on real hardware ([Status](TESTING.md#status)).
 
 ## Host settings that block a build
 
 Settings a build PC may have, from its own policy, an organisation or a hardening tool, and what
-the kit does about each. The image sets none of the blocking ones.
+the kit does about each. The image sets none of them in a way a build can't pause or work around.
 
 | Setting on the build PC | What it breaks | What the kit does |
 |---|---|---|
-| Defender **Controlled Folder Access** on (Block) | DISM cannot service the mounted image | `Run-Prepare.cmd` and preflight refuse, with how to turn it off. The kit never changes Defender policy |
-| ASR rule *Block executable files unless they meet a prevalence, age or trusted list criterion* (`01443614-…`) in Block or Warn | Even reading a self-built or rare executable fails with *Access denied* | `Run-Prepare.cmd` reports BLOCK (Warn mode: WARN). Set the rule to Audit or Not configured |
+| Defender **Controlled Folder Access** on (Block) | DISM cannot service the mounted image | Set by policy: `Run-Prepare.cmd` and preflight refuse, and say where to change it. On as a Defender preference (the image's default): `Run-Build.cmd` asks, and the build pauses it with `-PauseDefenderProtection` and restores it. The kit never changes Defender policy |
+| ASR rule *Block executable files unless they meet a prevalence, age or trusted list criterion* (`01443614-…`) in Block or Warn | Even reading a self-built or rare executable fails with *Access denied* | Block by policy: `Run-Prepare.cmd` reports BLOCK. Block as a preference (the image's default): paused with Controlled Folder Access, as above. Warn mode: WARN; set the rule to Audit or Not configured |
 | ASR rule *Block use of copied or impersonated system tools* (`c0033c00-…`) in Block or Warn | `Add-WindowsPackage` fails with `0x80070005`: the servicing stack runs from the mounted image | The build excludes its own four work folders while it runs. The image has this rule on |
 | **Administrator protection** (elevation runs as a hidden `ADMIN_` account) | No winget, another user profile, no `\\wsl.localhost` paths | Build tools come from pinned installers, never winget, and the ISO is searched in every profile's `Downloads`. The image turns it off (an [override](../reference/SECURITY-BASELINE.md#overrides)) |
 | A policy that blocks `.ps1` files | Machine policy beats `-ExecutionPolicy Bypass` | Every launcher loads its script as a scriptblock, so no host policy is changed |
@@ -436,8 +437,8 @@ config/    settings.defaults.json   the kit's defaults (yours: settings.local.js
            autounattend.xml         the answer file template
            removal-manifest.json  image.json  LayoutModification.json  wslconfig
            vm-expected.json         validator rows expected to fail in a VM
-dev/       maintainer tooling: Test-KitSyntax.sh, Test-Profiles.py, Test-Units.py, Test-DocLinks.py,
-           Export-Public.sh
+dev/       maintainer tooling: Test-KitSyntax.sh, Test-Profiles.py, Test-Units.py, Test-KitUpdate.ps1,
+           Test-DocLinks.py, Export-Public.sh, Get-ReleaseEvidence.py
 docs/      GUIDE, AFTER-INSTALL, MONTHLY, TROUBLESHOOTING, GLOSSARY; reference/; dev/
 .github/   the lint workflow, issue and pull-request templates
 work/      NOT in the repository (git ignores it): the work folder of a build PC

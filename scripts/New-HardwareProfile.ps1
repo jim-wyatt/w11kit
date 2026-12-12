@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 <#
 .SYNOPSIS
     Writes a hardware profile (profiles\<id>\profile.json, docs\reference\PROFILES.md) for

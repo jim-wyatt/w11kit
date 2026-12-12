@@ -150,8 +150,8 @@ git -C C:\W11Kit pull
   the [folder lock](GLOSSARY.md#folder-lock) doing its job.
 - Your `settings.local.json`, your `source-iso.local.json` and your own profile folder are not
   touched: Git leaves files it doesn't track alone.
-- If the kit added a new setting, the build's check lists it as `Not in the file, kit default
-  used`. That's fine.
+- If the kit added a new setting, your file doesn't need it: the build uses the kit's default
+  for every field your file leaves out.
 - If the kit renamed a setting you use, the check says which one, in which file, and what it is
   called now.
 

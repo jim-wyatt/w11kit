@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: MIT
+rem SPDX-FileCopyrightText: 2026 The W11Kit contributors
 rem Collects what a bug report needs into one zip on your Desktop, with the computer name,
 rem account names, serial numbers, MAC, e-mail and IP addresses and SIDs replaced. No administrator rights,
 rem no changes. It never reads the passwords files or an answer file. Look inside the zip

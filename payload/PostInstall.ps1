@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 <#
 .SYNOPSIS
     First-logon configuration of a W11Kit install. Runs once from
@@ -20,7 +22,8 @@
        administrator accounts can't run web browsers (AppLocker,
        New-AdminBrowserPolicy.ps1; DISA STIG); a firewall rule in local Group
        Policy that blocks outbound SMB (TCP 445) to Internet addresses; the
-       PowerShell operational log raised to 256 MB; Windows' built-in Sysmon
+       PowerShell operational log raised to 256 MB, the AppLocker logs to 256 and 64 MB;
+       Windows' built-in Sysmon
        enabled with the kit's configuration (Sysmon-Config.xml)
     3. Password expiry off (current Microsoft guidance; complexity stays)
     4. Power: Balanced plan, display off after 15 min. From the hardware profile (profile.json,
@@ -243,6 +246,22 @@ try {
         if ($psLogNow -ne $psLogBytes) { throw "maximum size reads back as $psLogNow bytes, want $psLogBytes" }
         Write-Host "  $psLog : $($psLogNow / 1MB) MB"
     } catch { Fail 'PowerShell event log size' $_ }
+
+    # --- 2d2. AppLocker logs ---------------------------------------------------------
+    # The kit's AppLocker rules (Exe and Appx) log every program and packaged app they allow
+    # or block. At Windows' 1 MB the EXE and DLL log holds minutes of a busy PC. Costs disk
+    # space only. (No MSI or Script rules: that log stays empty.)
+    Step 'AppLocker event logs: EXE and DLL 256 MB, packaged apps 64 MB'
+    try {
+        foreach ($al in @(@('Microsoft-Windows-AppLocker/EXE and DLL', 256MB), @('Microsoft-Windows-AppLocker/Packaged app-Execution', 64MB))) {
+            $alLog, $alBytes = $al
+            & wevtutil.exe sl $alLog "/ms:$alBytes" | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw "wevtutil sl `"$alLog`" /ms:$alBytes : exit code $LASTEXITCODE" }
+            $alNow = (Get-WinEvent -ListLog $alLog -ErrorAction Stop).MaximumSizeInBytes
+            if ($alNow -ne $alBytes) { throw "$alLog : maximum size reads back as $alNow bytes, want $alBytes" }
+            Write-Host "  $alLog : $($alNow / 1MB) MB"
+        }
+    } catch { Fail 'AppLocker event log size' $_ }
 
     # --- 2e. Sysmon (built into Windows 11) ------------------------------------------
     # Microsoft's System Monitor ships in Windows as an optional feature, off by default

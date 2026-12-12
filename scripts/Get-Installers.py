@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 """Fetches the build-chain installers in config/installers.json into the kit's work folder.
 
 Default --dest: installers in the kit's work folder (C:\\W11Kit\\work\\installers).

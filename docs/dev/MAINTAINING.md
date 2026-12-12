@@ -19,7 +19,7 @@ Commands here are for a contributor's shell (WSL or Linux, from the repository),
 Do this after Microsoft's update day, the second Tuesday of the month.
 On the public repository, the workflow `.github/workflows/stale-pins.yml` asks the catalog every
 Wednesday and opens an issue when there are newer updates than the pins (one open issue at a
-time): it downloads and changes nothing.
+time; a later run with a different list adds it as a comment): it downloads and changes nothing.
 
 ### 1. The updates
 
@@ -90,7 +90,11 @@ old. Both point to `Get-Updates.py --discover --write`.
    ([DISA STIG additions](../reference/SECURITY-BASELINE.md#disa-stig-additions)).
 4. **The lint workflow's actions.** `actions/checkout` is pinned by commit hash, with the version
    in a comment. Dependabot opens a pull request when there is a newer one: check that the hash
-   is the one the action's release tag points at, then merge.
+   is the one the action's release tag points at, then merge. PSScriptAnalyzer is pinned by
+   version and SHA-256 in the same workflow, and Dependabot doesn't follow it: for a newer
+   version from the [PowerShell Gallery](https://www.powershellgallery.com/packages/PSScriptAnalyzer),
+   download its package (`.nupkg`), take its SHA-256, and change `PSSA_VERSION` and
+   `PSSA_SHA256` together. New rules can find new warnings; an error fails the lint run.
 5. **The source ISO.** Microsoft's download page, in a browser. A newer build means a new entry
    in `config/source-iso.json`, with the SHA-256 from the page's *Verify your download* list.
 
@@ -183,7 +187,9 @@ To pin a newer version, change `version`, `file`, `url`, `sha256` and `signer` *
 2. **Download the file and hash it.** Compare with the publisher's hash where there is one.
 3. **Read the signer**, in Windows PowerShell:
    `(Get-AuthenticodeSignature <file>).SignerCertificate.Subject`. The status must be `Valid`.
-   The kit compares the whole subject, so copy it exactly.
+   The kit compares the whole subject, so copy it exactly. If Git's signer changes, change the
+   name in [GUIDE step 2](../GUIDE.md#install-git) too: the guide tells people to check it by
+   hand before the kit exists on their PC.
 4. **Test** that `C:\W11Kit\Run-Prepare.cmd` installs it on a PC without the tool.
 
 A PC that already has a tool keeps its version: the kit leaves an installed tool alone. `oscdimg`
@@ -274,8 +280,9 @@ breaking.
 2. `CHANGELOG.md` gets a section `## <version>` with the date, what changed for the user, the
    Windows build and update numbers the pins give, and the breaking changes first.
 3. Update the *Status* table in [TESTING.md](TESTING.md#status) if what is proven changed.
-4. Tag the commit `v<version>` and publish the tag's notes from the CHANGELOG section. The
-   notes name the commit, so a download can be compared with it.
+4. Publish it ([below](#publishing-a-release)): the export goes to GitHub as a pull request, the
+   signed tag `v<version>` is made on the merged commit, and the release notes come from the
+   CHANGELOG section. The notes name the commit, so a download can be compared with it.
 
 ## The public export
 
@@ -317,15 +324,68 @@ Then it runs seven checks, `[a]` to `[g]`, and prints one line per violation:
 It ends with `EXPORT OK: ...` or `EXPORT FAIL: <n> violation(s) ...`. After a failed run the tree
 is left in the target folder to look at: don't publish it, and delete it before the next run.
 
-When it passes, it prints the commands that create the single-commit history with a neutral
-author (`W11Kit contributors`), and does not run them.
+When it passes, it prints the commands that publish the release, and does not run them.
 
-**For the real publication:**
+### Publishing a release
 
-1. Fill in the placeholders in the working repository, and delete the comment line at the top of
-   `.github/ISSUE_TEMPLATE/config.yml` that names them. Commit.
-2. Export again with `--final`, `--author-email` and `--remote-url`.
-3. Run the commands it prints, in the target folder.
+Each release is one commit on top of the public `main`, under the neutral name
+`W11Kit contributors`, landed through a pull request
+([DECISIONS](DECISIONS.md#one-public-commit-per-release-through-a-pull-request)). The version
+comes from `TAG` in `dev/Export-Public.sh`: raise it with the CHANGELOG section.
+
+1. Export the released commit: `bash dev/Export-Public.sh <empty folder> --final
+   --author-email <address>`. It must end in `EXPORT OK`.
+2. Run the commands it prints. They clone the public repository, make a branch
+   `release/<version>` from its `main`, replace every file with the export, commit once, and
+   show the diff. Read the diff: it is the whole release. For each outside contributor in the
+   release, add a `Co-authored-by: Name <address>` line to that commit's message (the address
+   they commit with, often their GitHub `noreply` address).
+3. Push the branch and open the pull request on GitHub. Its text is the CHANGELOG section, and it
+   closes the open *update pins* issue if there is one. Wait for the lint and CodeQL checks
+   (Scorecard runs after the merge).
+4. Land it as a **fast-forward**: `git push origin release/<version>:main`, with the `main`
+   ruleset's bypass (the maintainer's, mode *always*). Don't use a merge button: squash or merge
+   writes a new commit under the account of whoever presses it, so the reviewed commit and its
+   neutral name would not be what lands. GitHub marks the pull request merged when its commit
+   reaches `main`. Check that `origin/main` is the reviewed commit (the printed command), then
+   close the outside contributors' pull requests with a link to the release
+   ([CONTRIBUTING](../../CONTRIBUTING.md#how-an-accepted-pull-request-reaches-a-release)).
+5. On that commit: make the signed tag with the release key, check it with `verify-tag`,
+   and push the tag. GitHub shows it as **Verified** (the release key is a signing key of the
+   maintainer's account, and the tagger address, the export's `--author-email`, is one of that
+   account's verified addresses; its `noreply` address counts); anything else, stop and find out
+   why before the release. Only the
+   maintainer can push tags, and the `release tags` ruleset stops anyone from moving or deleting
+   a `v*` tag.
+6. Create the GitHub release as a **draft** from the tag, with the CHANGELOG section as its notes.
+   Attach the test evidence, one file per profile the release was tested on: `python3
+   dev/Get-ReleaseEvidence.py <results folder of the passed test> --release <version>` writes
+   `evidence-<profile>.md` (the result, the Windows build, the update files, the baselines with
+   their SHA-256, the image checks and the VM test summary). It copies only fields on an
+   allow-list, and refuses a test that did not pass, a test of any commit but the released one,
+   and any output with an account name, the computer name, a path, the commit or a line of the
+   export's deny-list in it. Check the draft, then publish it. Releases are immutable: a
+   published release can't be edited.
+
+### The release keys
+
+Two SSH keys sign releases, both in `config/release-signers`, both registered as signing keys on
+the maintainer's GitHub account, each with its own passphrase:
+
+- `w11kit-release` signs every release.
+- `w11kit-release-backup` is kept off the PC, in an encrypted copy, and signs only if the first
+  is lost.
+
+**If the main key is lost:** sign the next release with the backup key
+(`-c user.signingkey=<path of the backup key>` in step 5). Every kit already trusts it, so updates
+keep working. In that same release, make a new backup key, list it in `config/release-signers`
+instead of the lost key, register it on GitHub, and say so in the CHANGELOG. Kits that update to
+that release trust the new list from then on.
+
+**If a key is stolen:** follow [SECURITY.md](../../SECURITY.md#if-the-release-key-is-lost-or-stolen):
+a security advisory with the new key's fingerprint, a release signed with a new key, and the
+stolen key taken out of `config/release-signers` and off the GitHub account. Kits that never
+update keep trusting it: the advisory says to clone afresh.
 
 What this means for anyone who writes docs or comments:
 

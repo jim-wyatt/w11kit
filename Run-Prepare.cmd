@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: MIT
+rem SPDX-FileCopyrightText: 2026 The W11Kit contributors
 rem Elevated launcher for scripts\Prepare-BuildPc.ps1: readies this PC to build the ISO (checks,
 rem then offers to install the build tools and Hyper-V; the image itself never has them).
 rem Everything the kit downloads or makes is in ONE folder, work\ next to this file.

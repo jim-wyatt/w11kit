@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: MIT
+rem SPDX-FileCopyrightText: 2026 The W11Kit contributors
 rem Elevated launcher for scripts\Invoke-DriverHarvest.ps1. Options pass through, e.g. -Profile legion-t5
 rem or -CurateOnly. Loads the script as a scriptblock so it runs even where a policy blocks .ps1 files.
 setlocal

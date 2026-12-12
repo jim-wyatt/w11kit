@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: MIT
+rem SPDX-FileCopyrightText: 2026 The W11Kit contributors
 rem Self-elevating launcher for Test-InstalledPc.ps1 (writes W11Kit-Validation.md + .json to the Public desktop and C:\ProgramData\W11Kit)
 rem Options pass through: -All prints every row as one table (default: what needs attention, then counts per group).
 rem Not elevated: re-launch elevated

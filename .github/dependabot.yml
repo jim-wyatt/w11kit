@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 # Keeps the actions the lint workflow uses current: one pull request a month that moves the
 # pinned commit (and its version comment).
 version: 2

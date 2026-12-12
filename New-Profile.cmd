@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: MIT
+rem SPDX-FileCopyrightText: 2026 The W11Kit contributors
 rem Writes a hardware profile for THIS PC (profiles\<model>\profile.json) from its
 rem running Windows: scripts\New-HardwareProfile.ps1. Runs elevated (UAC prompt): after the
 rem first build the kit folder is writable by administrators only (scripts\KitAcl.ps1).

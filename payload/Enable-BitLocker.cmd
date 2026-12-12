@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: MIT
+rem SPDX-FileCopyrightText: 2026 The W11Kit contributors
 rem Self-elevating launcher for Enable-BitLockerLocal.ps1
 rem Not elevated: re-launch elevated, passing any options through, e.g. -ExportOnly or
 rem -BackupPath "\\nas\my share\keys". The arguments travel in environment variables, so quoted

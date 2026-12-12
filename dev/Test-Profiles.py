@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 """Validate hardware profiles (profiles/*/profile.json) against docs/reference/PROFILES.md.
 
 The rules mirror Test-KitProfile in scripts/KitProfile.ps1, which the build and the

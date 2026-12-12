@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 <#
 .SYNOPSIS
     Harvests every driver from the running PC and builds the curated set
@@ -272,7 +274,7 @@ try {
         # Old copies: taken over first (a file another user planted there may deny admins)
         foreach ($f in $zip, "$zip.sha256") { if (Test-Path -LiteralPath $f) { Lock-Export $f; Remove-Item -LiteralPath $f -Force } }
         & tar.exe -a -c -f $zip -C (Split-Path $Destination -Parent) (Split-Path $Destination -Leaf)
-        if ($LASTEXITCODE -ne 0) { throw 'tar failed to create the archive' }
+        if ($LASTEXITCODE -ne 0) { throw "tar failed to create the archive $zip (exit code $LASTEXITCODE). Check the free space on that drive and run Run-Harvest.cmd again." }
         Lock-Export $zip   # before it is hashed
         $hash = (Get-FileHash $zip -Algorithm SHA256).Hash
         "$hash  $(Split-Path $zip -Leaf)" | Set-Content "$zip.sha256" -Encoding ASCII

@@ -36,8 +36,8 @@ admin account can't start a web browser.
 
 A set of Microsoft Defender rules that block things malware often does, such as an Office
 document starting a program. The image turns them on. On the build PC, one of these rules (it
-blocks programs that few people run) also blocks the build's own tools, so `Run-Prepare.cmd`
-checks for it.
+blocks programs that few people run) also blocks the build's own tools, so `Run-Build.cmd` asks
+before it pauses that rule for a build ([the build PC](reference/CONFIGURATION.md#the-build-pc)).
 
 ### BIOS and UEFI
 
@@ -83,8 +83,9 @@ Start menu → **Run as administrator**.
 ### Controlled Folder Access
 
 Microsoft Defender's ransomware protection: only programs on an approved list may change files in
-protected folders. It also blocks the tool that edits the Windows image, so it must be off while
-you build, and the image leaves it off so the installed PC can rebuild its own ISO.
+protected folders. The image turns it on. It also blocks the tool that edits the Windows image,
+so `Run-Build.cmd` asks before it pauses it for a build, and the build turns it back on when it
+ends ([the build PC](reference/CONFIGURATION.md#the-build-pc)).
 
 ### Cumulative update (LCU)
 

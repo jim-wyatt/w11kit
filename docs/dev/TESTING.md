@@ -102,6 +102,7 @@ on the `legion-t5` reference PC.
 | Not proven | A profile with `productKey` `firmware` or `prompt`; running the first-boot setup a second time | Never run in a recorded test |
 | Not proven | Display languages other than `en-US` | Supported by the settings, untested |
 | Not proven | A profile made with `New-Profile.cmd` on another PC | Not done yet |
+| Not proven | A build on a PC with Defender's Controlled Folder Access on (the image's default) | The test builds run on a PC where it is off; the pre-flight and the pause are read in the code only |
 
 A VM cannot prove real hardware. Device drivers, Wake-on-LAN, hibernation on the power button,
 BitLocker with a real TPM and the firmware's boot of the media are proven only on a PC. When a
@@ -245,8 +246,14 @@ It checks:
 - every JSON file under `config/` parses (the baseline pins in `config/baselines/` too);
 - every `profiles/*/profile.json` against the profile rules (`dev/Test-Profiles.py`);
 - the unit tests of the Python logic (`dev/Test-Units.py`, standard library only): the
-  Registry.pol reader and writer, the security-template and audit merges, and the update
-  catalog parsing. The PowerShell logic has no unit tests yet;
+  Registry.pol reader and writer, the security-template and audit merges, the update
+  catalog parsing, and the release evidence (only a passed test; no account name, computer
+  name or local path in it);
+- the updater against real signed tags (`dev/Test-KitUpdate.ps1`, through `powershell.exe`): in
+  a temporary folder it signs test releases with a key made there, then checks that the updater
+  takes a final release over its pre-release, and refuses an unsigned tag, a tag signed by another
+  key, an old release under a newer name and a release that does not contain the kit's current
+  version. The rest of the PowerShell logic has no unit tests yet;
 - every relative link and `#anchor` in the Markdown files resolves (`dev/Test-DocLinks.py`).
 
 It ends with one line, for example
@@ -266,13 +273,22 @@ build and the harvest run: change both together.
 **The lint workflow** ([.github/workflows/lint.yml](../../.github/workflows/lint.yml)) runs the
 same checks on every push and pull request, on GitHub's own runners:
 
-- a Windows job: the PowerShell 5.1 parse, the JSON files with `ConvertFrom-Json` (what the kit
-  reads them with), and `config/autounattend.xml` is well-formed;
+- a Windows job: the PowerShell 5.1 parse, the updater test (`dev/Test-KitUpdate.ps1`),
+  [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer) (Microsoft's PowerShell
+  analyzer: an error-level finding, such as a plain-text password, fails the run; warnings are
+  listed; style rules the kit breaks on purpose, like `Write-Host`, are left out), the JSON files
+  with `ConvertFrom-Json` (what the kit reads them with), and `config/autounattend.xml` is
+  well-formed;
 - a Linux job: Python, `bash -n`, shellcheck (there a warning fails the run), the profile check,
   the Markdown link check and the gate itself.
 
 It builds nothing, starts no VM and downloads nothing from Microsoft. A build and a VM test need
-an elevated Windows PC with Hyper-V: [CI](CI.md).
+an elevated Windows PC with Hyper-V: [CI](CI.md). A new push cancels the run it makes outdated.
+
+**OpenSSF Scorecard** ([.github/workflows/scorecard.yml](../../.github/workflows/scorecard.yml))
+rates the repository's security practices every week and on every push to `main`: pinned actions,
+token permissions, branch protection, signed releases and more. Its findings appear in the
+repository's code scanning, and its score in the README's badge. It changes nothing.
 
 ## Reporting a test run
 

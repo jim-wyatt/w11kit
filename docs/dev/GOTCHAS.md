@@ -89,7 +89,8 @@ The kit runs on Windows PowerShell 5.1 only, because that is what every Windows 
 
 ## DISM and image servicing
 
-- **Defender's Controlled Folder Access blocks DISM.** Preflight refuses to build while it is on.
+- **Defender's Controlled Folder Access blocks DISM.** A build pauses it (`-PauseDefenderProtection`)
+  and restores it. Preflight refuses only when a policy sets it: a build can't pause that.
 - **The 24H2 checkpoint update KB5043080 does not apply to a 26300.9457 or later source** (CompDB
   parse error). Only the target cumulative update belongs in `updates\lcu`.
 - **Microsoft's stock image already lists old RollupFix packages as *Staged*.** To see whether an

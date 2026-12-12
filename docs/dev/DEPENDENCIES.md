@@ -70,7 +70,10 @@ selected DISA STIG settings; the image is not STIG-compliant
 
 | Input | Pinned version | Verified by | Pinned in | Last checked |
 |---|---|---|---|---|
-| `actions/checkout` (the lint workflow) | v7.0.1, by its full commit hash | The commit hash; Dependabot proposes newer ones (`.github/dependabot.yml`) | `.github/workflows/lint.yml` | 2026-10-13 |
+| `actions/checkout` (the lint, stale-pins and Scorecard workflows) | v7.0.1, by its full commit hash | The commit hash; Dependabot proposes newer ones (`.github/dependabot.yml`) | `.github/workflows/*.yml` | 2026-10-13 |
+| `ossf/scorecard-action` (the Scorecard workflow) | v2.6.0, by its full commit hash | The commit hash; Dependabot proposes newer ones | `.github/workflows/scorecard.yml` | 2026-12-12 |
+| `github/codeql-action/upload-sarif` (the Scorecard workflow) | v4.39.6, by its full commit hash | The commit hash; Dependabot proposes newer ones | `.github/workflows/scorecard.yml` | 2026-12-12 |
+| PSScriptAnalyzer (the lint workflow's Windows job), from the PowerShell Gallery | 1.25.0 | The package's SHA-256, then a valid Microsoft Corporation signature on the module's files; Dependabot doesn't follow it | `.github/workflows/lint.yml` (`PSSA_VERSION`, `PSSA_SHA256`) | 2026-12-12 |
 
 ## Not pinned
 

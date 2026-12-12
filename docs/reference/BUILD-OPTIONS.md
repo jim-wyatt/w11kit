@@ -75,14 +75,14 @@ C:\W11Kit\Run-Prepare.cmd -SkipHyperV     don't offer Hyper-V (you will not run 
 | Not managed by an employer or school (no domain, no Microsoft Entra join, no device management enrolment) | `WARN`. The kit sets local policy, folder permissions and Defender exclusions and installs tools, which can fight the management: build on a PC of your own |
 | Virtualization on in the BIOS | `WARN`, with the setting to change (AMD: SVM Mode; Intel: VT-x). The build works without it; the VM test doesn't |
 | Hyper-V | Offered with the build tools. Restart Windows when it says so |
-| Defender Controlled Folder Access off | `BLOCK`, with how to turn it off. It blocks DISM, the Windows tool that changes the image |
-| Defender ASR rule *Block executable files unless they meet a prevalence, age or trusted list criterion* not in Block | `BLOCK`. The rule blocks even reading the tools the build runs |
+| Defender Controlled Folder Access not turned on by a policy | `BLOCK`, with where to change it. It blocks DISM, the Windows tool that changes the image, and a build can't pause a policy. On without a policy (as in the kit's image): `OK`, and `Run-Build.cmd` asks before it pauses it ([The build PC](CONFIGURATION.md#the-build-pc)) |
+| Defender ASR rule *Block executable files unless they meet a prevalence, age or trusted list criterion* not set to Block by a policy | `BLOCK`. The rule blocks even reading the tools the build runs. In Block without a policy: `OK`, as the row above. In Warn mode: `WARN` |
 | 80 GB free on the system drive and on the work folder's drive | `BLOCK`. See [Disk space](#disk-space) |
 | The kit on a local path | `WARN` for a network or `\\wsl.localhost\...` path. Copy the kit to `C:\W11Kit` |
 | The build tools | `WARN`, then `Install them now? [Y/n]`. An install that fails is a `FAIL`, with its log in `C:\W11Kit\work\logs` |
 
 `Run-Prepare.cmd` never changes Defender's protection settings (Controlled Folder Access, the ASR
-rules): you do that. It does clean up two leftovers of an interrupted run, as every build does at
+rules). It does clean up two leftovers of an interrupted run, as every build does at
 its start: a copy of the VM test's ISO that was left behind, and Defender exclusions a stopped
 build left for its own work folders. `-Check` only reports them.
 
@@ -211,20 +211,21 @@ choices are not switches: they are your settings.
 
 ## What Run-Build.cmd asks
 
-`Run-Build.cmd` asks up to eight questions before and after the build, each only when it applies
+`Run-Build.cmd` asks up to nine questions before and after the build, each only when it applies
 and at most once, in this order. The build itself (`scripts\Build-Iso.ps1`) asks nothing. With
 `-Preflight` nothing is asked at all, apart from the UAC prompt.
 
 | # | Question | When | If you say no |
 |---|---|---|---|
 | 1 | The UAC prompt | Always | Nothing runs |
-| 2 | `Update the kit to its newest signed release first? [y/N]` | The kit is a Git clone and Git is installed | The kit stays as it is (the default: press Enter). With `y`: the newest release, only if it is signed by a key in the kit's own `config\release-signers` ([verifying a release](../../SECURITY.md#verifying-a-release)); then `Run-Build.cmd` stops, to be started again on the new release |
+| 2 | `Update the kit to its newest signed release first? [y/N]` | The kit is a Git clone and Git is installed | The kit stays as it is (the default: press Enter). With `y`: the newest release, only if it is signed by a key in the kit's own `config\release-signers` and contains the kit's current version ([verifying a release](../../SECURITY.md#verifying-a-release)); then `Run-Build.cmd` stops, to be started again on the new release |
 | 3 | `Build with these old updates anyway? [y/N]` | The list in `config\updates.json` is older than 70 days | `Stopped: nothing was built.` (the default), so you can update the kit |
 | 4 | `Install them now? [Y/n]` | Git, Python or the ADK tools are missing | The build starts; preflight says what it still needs |
 | 5 | `Download this month's Windows updates (~5 GB), Microsoft's security baselines (~2 MB) and the Git and Python installers (~100 MB) now? [Y/n]` | A pinned file isn't in the work folder. The question names only what is missing | The build starts; preflight says what is missing |
 | 6 | `No hardware profile for this PC yet. Make one now from this PC? [Y/n]` | No `-Profile` was given and no profile fits this PC, so the build would use `generic`. Not asked on a virtual machine | The build uses `generic` |
 | 7 | `Collect this PC's drivers now? (Only if this is the PC you will reinstall.) [Y/n]` | `C:\W11Kit\work\DriverExport\_Curated` holds no driver. Not asked for a profile of another PC model | Preflight stops at `Curated drivers`: the build needs the drivers |
-| 8 | `Test this ISO in a virtual machine now (about 30 minutes)? [Y/n]` | The build succeeded and Hyper-V is enabled | Run `C:\W11Kit\Run-VmTest.cmd` later |
+| 8 | `Pause the protection for this build? [y/N]` | Defender's Controlled Folder Access or its ASR prevalence rule is on, as on a PC installed from the kit ([The build PC](CONFIGURATION.md#the-build-pc)) | `Stopped: nothing was built, and the protection stays on.` (the default) |
+| 9 | `Test this ISO in a virtual machine now (about 30 minutes)? [Y/n]` | The build succeeded and Hyper-V is enabled | Run `C:\W11Kit\Run-VmTest.cmd` later |
 
 Before the first question the window shows a short notice: installing the ISO erases a disk, you
 need your own licence and accept Microsoft's licence terms by building, the ISO is private, no
@@ -240,7 +241,7 @@ preflight then says what is missing. Run `Run-Build.cmd` again a few minutes lat
 downloaded are kept.
 
 When nobody can answer (the window has no keyboard input, as in a scheduled task), questions 6, 7
-and 8 count as "no".
+and 9 count as "no".
 
 ## One-time passwords
 

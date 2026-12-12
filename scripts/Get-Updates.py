@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 """Downloads the updates in config/updates.json from the Microsoft Update Catalog.
 
 Headless, official source only: catalog search -> exactly one entry per KB for

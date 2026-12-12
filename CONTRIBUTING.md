@@ -44,8 +44,8 @@ links.
 
 Some files decide what runs as administrator or what goes into the image: the answer file, the
 baseline overrides and the baseline pins, the update, installer and source-ISO pins, the release
-keys, the first-boot payload, the folder lock, the update and the launchers, and the repository's
-own workflows. [.github/CODEOWNERS](.github/CODEOWNERS) lists them. A pull request that touches
+keys, the first-boot payload, the kit's scripts (they run as administrator), the launchers, and
+the repository's own workflows. [.github/CODEOWNERS](.github/CODEOWNERS) lists them. A pull request that touches
 one needs the maintainer's review, and the maintainer's own Hyper-V VM test run before it is
 merged, whatever the description reports.
 
@@ -138,6 +138,20 @@ A profile without a real-install report can be merged as *VM-tested only*; its R
 - Commit messages: a short summary line, then details if needed.
 - Sign your commits off (`git commit -s`): see below.
 
+### How an accepted pull request reaches a release
+
+The kit is developed in a separate working repository, and this repository gets **one commit
+per release** ([why](docs/dev/DECISIONS.md#one-public-commit-per-release-through-a-pull-request)).
+So a pull request here is reviewed and checked as usual, but it isn't merged on its own:
+
+1. When it is accepted, the maintainer applies it to the working repository, with you as the
+   author of your commits.
+2. A change to what the image contains is proven there by a build and the hands-off VM test.
+3. It ships in the next release. That release's commit names you as co-author
+   (`Co-authored-by:`, so GitHub shows it), and its CHANGELOG entry credits you, unless you ask
+   not to be named.
+4. Your pull request is then closed with a link to the release.
+
 ## Licence of contributions
 
 W11Kit is licensed under the [MIT License](LICENSE). By submitting a contribution you agree that
@@ -146,6 +160,18 @@ it is licensed under the same terms (inbound = outbound), and you certify the
 otherwise have the right to submit it under the MIT License. Add a `Signed-off-by: Your Name
 <email>` line to each commit (`git commit -s`). No copyright assignment is asked for; you keep
 your copyright, and the project's notice reads "The W11Kit contributors".
+
+Every code file (`.ps1`, `.py`, `.sh`, `.cmd`, `.xml` and the workflow files) starts with two
+licence lines, after a `#!` line, `@echo off` or an XML declaration if it has one:
+
+```
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
+```
+
+Use the file's own comment form (`rem` in a `.cmd` file, `<!-- -->` in XML). The syntax gate
+fails on a code file without them. Data files (JSON, Markdown, `.inf`, `.csv`, `.txt`) carry
+none: `LICENSE` and `NOTICE` cover them.
 
 Do not contribute anything you have no right to share: Microsoft files, drivers, firmware, text
 copied from CIS Benchmarks or other licensed guides, other projects' configurations without a

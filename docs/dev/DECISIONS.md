@@ -53,6 +53,7 @@ in the reference pages ([CONFIGURATION](../reference/CONFIGURATION.md),
 - [Boot media signed with the Windows UEFI CA 2023](#boot-media-signed-with-the-windows-uefi-ca-2023)
 - [Hyper-V is the one VM test](#hyper-v-is-the-one-vm-test)
 - [A release is proven by the VM test](#a-release-is-proven-by-the-vm-test)
+- [One public commit per release, through a pull request](#one-public-commit-per-release-through-a-pull-request)
 
 **Outside the kit's job**
 
@@ -290,7 +291,7 @@ only ever applied as one merged file (see
   version pinned, the Secure Boot 2023 certificates queued and checked;
 - outbound SMB to the Internet blocked, NTLM audited (not blocked), WPAD off, the spooler takes no
   remote clients, Remote Desktop and WinRM off by policy, the WebClient, Server, SSDP and UPnP
-  services disabled, mDNS off;
+  services disabled, mDNS and network mapping (LLTD) off;
 - winget's bypass switches off, no security questions, the stricter Authenticode check, Windows'
   built-in Sysmon with the kit's own configuration;
 - Edge privacy and AI policies, no web results in Start search, more bundled apps removed.
@@ -512,6 +513,30 @@ been installed once from the kit.
 **Cost.** Until that reinstall, those checks are listed as not proven
 ([TESTING, Status](TESTING.md#status)), and a release can carry a fault that only real hardware
 shows.
+
+### One public commit per release, through a pull request
+
+**Decision.** The public repository gets one commit per release: the export of the released
+commit ([MAINTAINING, The public export](MAINTAINING.md#the-public-export)), on top of the
+public `main`, under the neutral name `W11Kit contributors`. It arrives as a pull request from
+a branch `release/<version>`, passes the same checks as any other pull request, and lands as a
+fast-forward: the reviewed commit itself becomes `main`, so its neutral author is what the public
+history shows (a merge button would write a new commit under the account that presses it). The
+signed tag is made on that commit; the release notes come from
+`CHANGELOG.md` and are published last.
+
+**Why.** The public history only grows: every release tag stays on `main`, and clones keep
+working with `git pull`. The pull request shows the whole release as one diff and runs the
+public lint checks, and CodeQL on the Python and workflow files, before anything reaches
+`main`; Scorecard rates the repository after the merge. The working
+repository's history stays private: it holds host names and notes that must not be public.
+
+**Cost.** The public history has one commit per release, not the individual changes; the
+changelog says what changed. The maintainer, who is also the code owner, lands it with the
+ruleset's bypass, by a push, not a merge button. A tag can only be made after the merge, and a published release can't be
+changed (immutable releases): a fix is a new release. The kit's updater only moves forward along
+this history, so the public `main` must never be rewritten: after a force-push every existing
+kit refuses all later releases, and its users have to clone afresh.
 
 ## Outside the kit's job
 

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 name: Bug report
 description: Something in the kit, the build, the VM test or the installed image doesn't work as documented.
 labels: ["bug"]
@@ -16,9 +18,9 @@ body:
   - type: input
     id: commit
     attributes:
-      label: Kit commit
-      description: "`git rev-parse --short HEAD` in your kit folder (e.g. C:\\W11Kit)."
-      placeholder: abc1234
+      label: Kit release
+      description: "`git describe --tags` in your kit folder (e.g. C:\\W11Kit). A ZIP copy: the version in its CHANGELOG.md."
+      placeholder: v0.1.1-beta
     validations:
       required: true
   - type: input

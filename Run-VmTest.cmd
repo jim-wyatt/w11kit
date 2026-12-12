@@ -1,4 +1,6 @@
 @echo off
+rem SPDX-License-Identifier: MIT
+rem SPDX-FileCopyrightText: 2026 The W11Kit contributors
 rem Elevated launcher for scripts\Test-IsoInHyperV.ps1 (Hyper-V test install of the built ISO;
 rem needs Hyper-V on this PC: Run-Prepare.cmd). Ends with RESULT: PASS / FAIL (exit code 0 / 1).
 rem Options pass through, e.g. -KeepVm or -IsoPath "D:\My ISOs\Win11Pro-....iso".

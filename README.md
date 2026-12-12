@@ -1,9 +1,17 @@
 # W11Kit: a clean, hardened Windows 11 Pro install for your own PC
 
+[![lint](https://github.com/jim-wyatt/w11kit/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/jim-wyatt/w11kit/actions/workflows/lint.yml)
+[![release](https://img.shields.io/github/v/release/jim-wyatt/w11kit?include_prereleases&sort=semver)](https://github.com/jim-wyatt/w11kit/releases)
+[![license: MIT](https://img.shields.io/github/license/jim-wyatt/w11kit)](LICENSE)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/jim-wyatt/w11kit/badge)](https://scorecard.dev/viewer/?uri=github.com/jim-wyatt/w11kit)
+
 W11Kit helps you reinstall Windows 11 Pro on your own PC from scratch, with Microsoft's security
 baselines applied from the first sign-in. It builds a custom install file (an ISO) from Microsoft's
 official Windows, with your PC's own drivers and this month's updates already inside. It tests that
 ISO in a virtual machine, and it gives you a one-click check for the finished PC.
+
+**New here?** [Is this for you?](#is-this-for-you) · [What it costs](#what-it-costs) ·
+[Start with the guide](docs/GUIDE.md). Read the box below first.
 
 > **Important: read before you use this**
 >
@@ -24,7 +32,7 @@ ISO in a virtual machine, and it gives you a one-click check for the finished PC
 > - **Never share what you build.** The ISO and the USB stick contain Microsoft Windows, your
 >   PC's drivers, other publishers' installers and your one-time passwords. Do not upload, publish,
 >   sell or pass them on. They are for your own PC.
-> - **No warranty, at your own risk.** W11Kit is beta software from volunteers, provided "as is"
+> - **No warranty, at your own risk.** W11Kit is beta software from one maintainer, provided "as is"
 >   under the [MIT License](LICENSE), without warranty of any kind. You alone are responsible for
 >   your data, your hardware and your licences. It has been tested on one PC model and in virtual
 >   machines; BIOS and firmware steps and BitLocker are your decisions and your risk. If you lose
@@ -40,8 +48,8 @@ ISO in a virtual machine, and it gives you a one-click check for the finished PC
 
 > [!NOTE]
 > **Status: beta.** The image builds and passes its hands-off test install in Hyper-V virtual
-> machines for two hardware profiles. **This version has not been installed on a real PC yet.**
-> Details: [Status](#status-beta).
+> machines for two hardware profiles. **It has been installed on one real PC model only**, the
+> reference PC. Details: [Status](#status-beta).
 
 ## Is this for you?
 
@@ -142,9 +150,9 @@ The full list, with the reason for each and how to change it:
 | **Proven** | The image builds and passes the build's own read-back check. The hands-off Hyper-V VM test (Setup, first-boot setup, validation) passes for the `legion-t5` and `generic` profiles. An install on the `legion-t5` reference PC, from a stick that starts with the 2023-signed boot manager, and the next build on that installed PC |
 | **Not yet proven** | An install on any other PC. Turning BitLocker on with the kit's script on a real PC. Restoring the build inputs on an installed PC and rebuilding. Profiles made with `New-Profile.cmd` on other PCs |
 
-This version has been installed on the reference PC only. Expect rough edges: back up everything, prepare a way
-back ([Plan B](docs/GUIDE.md#plan-b-your-way-back)) and keep the backup until the new install has
-worked for a while. How the image is tested: [docs/dev/TESTING.md](docs/dev/TESTING.md). What comes
+The kit has been installed on the reference PC only. Expect rough edges: back up everything,
+prepare a way back ([Plan B](docs/GUIDE.md#plan-b-your-way-back)) and keep the backup until the
+new install has worked for a while. How the image is tested: [docs/dev/TESTING.md](docs/dev/TESTING.md). What comes
 next: [ROADMAP.md](ROADMAP.md).
 
 The stick starts with a boot manager signed with Microsoft's *Windows UEFI CA 2023*, so the PC's
@@ -162,9 +170,18 @@ the PC it runs on: [Secure Boot 2023 certificates](docs/reference/SECURITY-BASEL
 Installed it on another model? A [hardware profile](CONTRIBUTING.md#contributing-a-hardware-profile)
 with your report helps the next person.
 
+### How it is made
+
+Much of the code and documentation was written with an AI coding assistant (Anthropic's
+Claude), directed, reviewed and tested by the maintainer; [CLAUDE.md](CLAUDE.md) is the brief
+it and every contributor follow. Nothing is trusted because it was written carefully: every
+change passes the syntax gate and its unit tests, and every change to what the image contains is
+proven by a build and the hands-off Hyper-V VM test before it is released
+([how the image is tested](docs/dev/TESTING.md)).
+
 ### Support
 
-W11Kit is maintained by volunteers in their spare time. There is no support promise and no
+W11Kit is maintained by one person in their spare time ([governance](GOVERNANCE.md)). There is no support promise and no
 service level. The update list the kit ships is refreshed about once a month, when someone has
 time; the build tells you when that list is getting old, and
 [docs/dev/MAINTAINING.md](docs/dev/MAINTAINING.md) shows how to refresh it yourself. An installed
@@ -202,6 +219,7 @@ Bugs: open an issue. Security problems: follow [SECURITY.md](SECURITY.md), not a
 | | |
 |---|---|
 | [Contributing](CONTRIBUTING.md) | How changes are tested; contributing a hardware profile |
+| [Governance](GOVERNANCE.md) | Who decides, what stands in for a second reviewer, if the maintainer is gone |
 | [Build internals](docs/dev/BUILD-INTERNALS.md) | How the build works, step by step; the scripts |
 | [Testing](docs/dev/TESTING.md) | How the image is checked; what is proven |
 | [Maintaining](docs/dev/MAINTAINING.md) | Moving the update list, a new baseline, a new Windows release |

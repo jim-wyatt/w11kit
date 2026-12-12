@@ -1,8 +1,12 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 # Lint: the fast checks every push and pull request must pass (no build, no VM,
 # nothing downloaded from Microsoft). The same checks run locally in seconds with
 # dev/Test-KitSyntax.sh (WSL or Linux); the full test is a build + VM test (docs/dev/TESTING.md).
 #
 #   windows  Windows PowerShell 5.1's parser on every *.ps1 (what the kit runs on),
+#            dev/Test-KitUpdate.ps1 (the updater against real signed tags),
+#            PSScriptAnalyzer (pinned; errors fail, warnings listed),
 #            every config/*.json (the baseline pins in config/baselines too) and
 #            profiles/*/profile.json parses,
 #            config/autounattend.xml is well-formed XML
@@ -18,6 +22,11 @@ on:
 
 permissions:
   contents: read
+
+# A new push to the same branch or pull request cancels the run it makes outdated
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   windows:
@@ -46,6 +55,51 @@ jobs:
           }
           "$($files.Count) PowerShell files, $n parse error(s)"
           if ($n) { exit 1 }
+
+      - name: Updater against real signed tags (dev/Test-KitUpdate.ps1)
+        shell: powershell
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          & ([scriptblock]::Create([IO.File]::ReadAllText("$PWD\dev\Test-KitUpdate.ps1"))) -KitRoot "$PWD"
+          exit $LASTEXITCODE
+
+      - name: PSScriptAnalyzer (security and correctness rules)
+        shell: powershell
+        # Pinned: the PowerShell Gallery package of this version, its SHA-256, and Microsoft's
+        # signature on the module's files (docs/dev/DEPENDENCIES.md). Errors fail the job;
+        # warnings are listed. Style rules the kit breaks on purpose are left out.
+        env:
+          PSSA_VERSION: '1.25.0'
+          PSSA_SHA256: '14E634C828EB98EFB9F40B2918BA90F139ED5ECCDF663A2A747736D996995D60'
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $pkg = Join-Path $env:RUNNER_TEMP 'pssa.zip'
+          Invoke-WebRequest -UseBasicParsing -Uri "https://www.powershellgallery.com/api/v2/package/PSScriptAnalyzer/$env:PSSA_VERSION" -OutFile $pkg
+          $hash = (Get-FileHash -Algorithm SHA256 $pkg).Hash
+          if ($hash -ne $env:PSSA_SHA256) { "PSScriptAnalyzer $env:PSSA_VERSION has SHA-256 $hash, not the pinned one"; exit 1 }
+          $dir = Join-Path $env:RUNNER_TEMP 'pssa'
+          Expand-Archive -Path $pkg -DestinationPath $dir -Force
+          foreach ($f in 'PSScriptAnalyzer.psd1', 'PSScriptAnalyzer.psm1', 'Microsoft.Windows.PowerShell.ScriptAnalyzer.dll', 'Microsoft.Windows.PowerShell.ScriptAnalyzer.BuiltinRules.dll') {
+              $sig = Get-AuthenticodeSignature (Join-Path $dir $f)
+              if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notlike 'CN=Microsoft Corporation,*') { "${f}: signature $($sig.Status) by $($sig.SignerCertificate.Subject)"; exit 1 }
+          }
+          Import-Module (Join-Path $dir 'PSScriptAnalyzer.psd1') -ErrorAction Stop
+          $root = (Get-Location).ProviderPath
+          # Write-Host: the kit's console output, on purpose. ShouldProcess, singular nouns,
+          # BOM, approved verbs: naming and style, not defects.
+          $exclude = 'PSAvoidUsingWriteHost', 'PSUseShouldProcessForStateChangingFunctions', 'PSUseSingularNouns',
+                     'PSUseBOMForUnicodeEncodedFile', 'PSUseApprovedVerbs'
+          $files = @(Get-ChildItem -Recurse -File -Filter *.ps1 | Where-Object { $_.Extension -eq '.ps1' -and $_.FullName -notmatch '\\\.git\\' })
+          $found = @(foreach ($f in $files) { Invoke-ScriptAnalyzer -Path $f.FullName -Severity Error, Warning -ExcludeRule $exclude })
+          $found | Group-Object Severity, RuleName | Sort-Object Count -Descending | Format-Table Count, Name -AutoSize | Out-String -Width 200
+          foreach ($r in $found) {
+              $rel = $r.ScriptPath.Substring($root.Length + 1)
+              if ("$($r.Severity)" -eq 'Error') { "::error file=$($rel -replace '\\', '/'),line=$($r.Line)::$($r.RuleName): $($r.Message)" }
+              else { "${rel}:$($r.Line): $($r.RuleName): $($r.Message)" }
+          }
+          $errors = @($found | Where-Object { "$($_.Severity)" -eq 'Error' }).Count
+          "$($files.Count) PowerShell files: $errors error(s), $($found.Count - $errors) warning(s)"
+          if ($errors) { exit 1 }
 
       - name: JSON parses (config, profiles)
         shell: powershell

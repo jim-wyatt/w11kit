@@ -3,11 +3,7 @@
 What comes next, roughly in order. Nothing here has a date: the project is maintained in spare
 time ([Support](README.md#support)). Issues on the project page track each item.
 
-## Before the first release (0.1.0-beta)
-
-- **The signed release tag**, and the repository's security settings on GitHub.
-
-## After the first release
+## Next
 
 - **The last checks on real hardware**, at the reference PC's next reinstall: turning BitLocker
   on with the kit's own script, and restoring the build inputs from the stick
@@ -22,8 +18,7 @@ time ([Support](README.md#support)). Issues on the project page track each item.
 - **One shared helper file** for functions several scripts carry today, and one profile schema
   instead of two.
 - **A "this kit is stale" signal**, and a list of every input of a build (an SBOM-style record).
-- **Checks of the build PC**: report a PC managed by an employer or school, and Smart App Control's
-  state, before a build starts.
+- **A check of the build PC**: Smart App Control's state, before a build starts.
 
 Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) says how; a hardware profile from your own PC
 helps most.

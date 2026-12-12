@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 """Check the relative links of every Markdown file: the target must exist, and a
 `#anchor` must be a heading (or an `<a id="...">`) of the target page.
 

@@ -4,21 +4,20 @@
   "arch": "x64",
   "updates": {
     "lcu": [
-      "KB5132061"
+      "KB5143899"
     ],
     "dotnet": [
-      "KB5127694"
+      "KB5137299"
     ],
     "safeos": [
-      "KB5132060"
+      "KB5135568"
     ],
     "setup": [
-      "KB5127650",
-      "KB5128977"
+      "KB5135609"
     ]
   },
-  "lcuBuild": "26300.9974",
-  "pinned": "2026-11-11",
+  "lcuBuild": "26300.10253",
+  "pinned": "2026-12-12",
   "discover": {
     "lcu": {
       "title": "Cumulative Update for Windows 11, version {release} for {arch}-based Systems",

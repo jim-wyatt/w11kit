@@ -139,7 +139,14 @@ Why, row by row:
 7. **USB drives.** Needed for USB installers, for saving the BitLocker recovery key to a USB
    drive and for ordinary file copies.
 8. **Memory integrity.** The protection is the same. Without the firmware lock it can still be
-   turned off to track down a driver or anti-cheat problem, without a special reset tool.
+   turned off to track down a driver or anti-cheat problem, without a special reset tool. While
+   it is on, Windows also enforces Microsoft's *vulnerable driver blocklist*, which stops drivers
+   with known flaws that malware loads to get into the kernel. Microsoft: "Except on Windows
+   Server 2016, the vulnerable driver blocklist is also enforced when either memory integrity,
+   also known as hypervisor-protected code integrity (HVCI), Smart App Control, or S mode is
+   active" ([Microsoft recommended driver block rules](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/design/microsoft-recommended-driver-block-rules)).
+   The validator's *Memory integrity (HVCI)* row is therefore the check for both. Turning memory
+   integrity off to track down a problem turns that enforcement off too; turn it back on afterwards.
 9. **Credential Guard.** Same reasoning. Credential Guard itself needs Windows Enterprise or
    Education, so on Pro the setting does nothing.
 10. **LSA protection.** Same reasoning as memory integrity.
@@ -392,6 +399,7 @@ record. None changes a baseline value. The short version:
 | [UPnP off](#upnp-off) | Network devices aren't listed by themselves; some games report a stricter NAT type |
 | [WebDAV client off](#webdav-client-off) | No WebDAV folders as drive letters |
 | [mDNS off](#mdns-off) | Add printers by IP address; no `.local` names |
+| [Network mapping (LLTD) off](#network-mapping-lltd-off) | Nothing visible |
 | [Automatic proxy discovery off](#automatic-proxy-discovery-wpad-off) | Set a proxy by hand where a network needs one |
 | [Print spooler takes no remote clients](#print-spooler-accepts-no-remote-clients) | This PC can't be a print server |
 | [Remote Desktop and WinRM off by policy](#remote-desktop-and-winrm-refused) | No remote sessions into this PC |
@@ -399,6 +407,7 @@ record. None changes a baseline value. The short version:
 | [No security questions](#no-security-questions-for-local-accounts) | A forgotten password is reset from the admin account |
 | [Strict signature check](#strict-authenticode-signature-check) | A few installers show as unsigned |
 | [PowerShell log 256 MB](#powershell-log-256-mb) | Up to 256 MB of disk |
+| [AppLocker logs larger](#applocker-logs-larger) | Up to 320 MB of disk |
 
 Some words first. *[SMB](../GLOSSARY.md#smb)* is Windows file sharing (network port 445).
 *[NTLM](../GLOSSARY.md#ntlm)* is Windows' older sign-in protocol: a server you connect to can
@@ -488,6 +497,20 @@ Settings marked *policy* are set by `scripts\Set-KitRegistry.ps1`. Those marked 
 - **Undo:** `gpedit.msc` → Computer Configuration → Administrative Templates → Network → DNS
   Client → *Configure multicast DNS (mDNS) protocol*.
 
+#### Network mapping (LLTD) off
+
+- **Setting** (*policy*): *Turn on Mapper I/O (LLTDIO) driver* and *Turn on Responder (RSPNDR)
+  driver* are both **Enabled**, with operation allowed on no network: `EnableLLTDIO=1`,
+  `AllowLLTDIOOnDomain=0`, `AllowLLTDIOOnPublicNet=0`, `ProhibitLLTDIOOnPrivateNet=1`, and the
+  same four for `Rspndr`. *Disabled* would not turn them off: Microsoft's help text says that
+  then "If you disable or do not configure this policy setting, the default behavior of LLTDIO
+  will apply" (the same for the Responder).
+- **Why:** Link-Layer Topology Discovery lets any device on the local network ask the PC to
+  describe itself and its network. Nothing the kit sets up uses it.
+- **Cost:** nothing visible. Seeing other PCs and sharing files don't use it.
+- **Undo:** `gpedit.msc` → Computer Configuration → Administrative Templates → Network →
+  Link-Layer Topology Discovery → set both policies to *Not configured*.
+
 #### Automatic proxy discovery (WPAD) off
 
 - **Setting** (a registry value, not a policy): `Internet Settings\WinHttp\DisableWpad=1`
@@ -554,6 +577,16 @@ Settings marked *policy* are set by `scripts\Set-KitRegistry.ps1`. Those marked 
 - **Why:** the baseline turns on PowerShell script block logging, which writes every script that
   runs to this log. 15 MB holds little: one ISO build can push a week of history out.
 - **Undo:** `wevtutil sl Microsoft-Windows-PowerShell/Operational /ms:15728640`.
+
+#### AppLocker logs larger
+
+- **Setting:** first-boot setup raises *Microsoft-Windows-AppLocker/EXE and DLL* from Windows'
+  1 MB to 256 MB, and *Microsoft-Windows-AppLocker/Packaged app-Execution* to 64 MB.
+- **Why:** the kit's AppLocker rules log every program and packaged app they allow or block. At
+  1 MB the EXE and DLL log holds a few minutes of a busy PC, so a block is gone before anyone
+  looks for it. The kit has no MSI or script rules, so their log stays empty and unchanged.
+- **Undo:** `wevtutil sl "Microsoft-Windows-AppLocker/EXE and DLL" /ms:1048576` (and the same
+  for *Packaged app-Execution*).
 
 ### Sysmon
 

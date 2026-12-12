@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
 # Stale pins: once a week, asks the Microsoft Update Catalog whether there are newer Windows
 # updates than the kit's pins (config/updates.json), and opens an issue when there are, so that
 # nobody builds from a kit that has quietly fallen behind. Downloads nothing, builds nothing,
@@ -5,7 +7,8 @@
 #
 #   Get-Updates.py --discover   exit 0: newer updates than the pins; 3: none; else: an error
 #
-# One open issue at a time: a second run finds the first issue and leaves it as it is.
+# One open issue at a time: a later run that finds a different list adds it to that issue as a
+# comment; the same list again adds nothing.
 name: stale-pins
 
 on:
@@ -13,13 +16,16 @@ on:
     - cron: '0 7 * * 3'   # Wednesdays 07:00 UTC: the morning after Patch Tuesday, and weekly after
   workflow_dispatch:
 
+# Read-only by default; only the job that opens the issue may write issues
 permissions:
   contents: read
-  issues: write
 
 jobs:
   discover:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
@@ -35,20 +41,36 @@ jobs:
             3) echo "stale=false" >> "$GITHUB_OUTPUT" ;;
             *) echo "Get-Updates.py --discover failed (exit $rc)"; exit "$rc" ;;
           esac
-      - name: Open an issue (unless one is open)
+      - name: Open an issue, or add the new list to the open one
         if: steps.d.outputs.stale == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           title='The update pins are behind the Microsoft Update Catalog'
-          open=$(gh issue list --repo "$REPO" --state open --search "\"$title\" in:title" --json number --jq 'length')
-          if [ "$open" != "0" ]; then echo "An issue is open already."; exit 0; fi
+          grep '^CHANGED' discover.txt > changed.txt
+          num=$(gh issue list --repo "$REPO" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            # The list the issue shows last: its newest comment, else its first post
+            gh issue view "$num" --repo "$REPO" --json body,comments --jq '(.comments | last | .body) // .body' > last.md
+            if [ "$(grep '^CHANGED' last.md | sort)" = "$(sort changed.txt)" ]; then
+              echo "Issue #$num already shows this list."; exit 0
+            fi
+            {
+              echo 'The weekly check now finds:'
+              echo
+              echo '```'
+              cat changed.txt
+              echo '```'
+            } > comment.md
+            gh issue comment "$num" --repo "$REPO" --body-file comment.md
+            exit 0
+          fi
           {
             echo 'The weekly check found newer Windows updates than the pins in `config/updates.json`:'
             echo
             echo '```'
-            grep '^CHANGED' discover.txt
+            cat changed.txt
             echo '```'
             echo
             echo 'To move the pins: `py scripts/Get-Updates.py --discover --write` in the kit folder, then a build and the VM test ([MAINTAINING, Monthly](docs/dev/MAINTAINING.md#monthly-move-the-pins)).'

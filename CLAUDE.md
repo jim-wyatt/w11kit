@@ -25,7 +25,7 @@ git-ignored; `-WorkRoot` moves it).
 | Profile | `New-Profile.cmd` → `scripts/New-HardwareProfile.ps1` | Writes a profile from the running install. `scripts/KitProfile.ps1` resolves and validates profiles. |
 | Harvest | `Run-Harvest.cmd` → `scripts/Invoke-DriverHarvest.ps1` | Exports the running install's drivers and keeps the profile's providers (never class `Firmware`) in `<work>\DriverExport\_Curated`. |
 | Downloads | `scripts/Get-Updates.py`, `scripts/Get-Baselines.py`, `scripts/Get-Installers.py` | Pinned in `config/updates.json`, `config/baselines/<id>/source.json` and `config/installers.json`. |
-| Build | `Run-Build.cmd` → `scripts/Invoke-KitLauncher.ps1` → `scripts/Build-Iso.ps1` | The launcher prints the notice, reads this PC's keyboard, formats, time zone and country before it elevates, and asks the questions, in this order: update the kit, old update pins, tools, downloads, profile, drivers; after the build, the VM test. `Build-Iso.ps1` never asks. |
+| Build | `Run-Build.cmd` → `scripts/Invoke-KitLauncher.ps1` → `scripts/Build-Iso.ps1` | The launcher prints the notice, reads this PC's keyboard, formats, time zone and country before it elevates, and asks the questions, in this order: update the kit, old update pins, tools, downloads, profile, drivers, Defender's protection; after the build, the VM test. `Build-Iso.ps1` never asks. |
 | VM test | `Run-VmTest.cmd` → `scripts/Test-IsoInHyperV.ps1` | Hands-off install in a Hyper-V VM with Secure Boot and a TPM, graded against `config/vm-expected.json`: `RESULT: PASS` or `RESULT: FAIL`. |
 
 `Build-Iso.ps1`, in order:
