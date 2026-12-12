@@ -381,7 +381,9 @@ committer '$AUTHOR_NAME', no personal name, no local time zone; docs/dev/MAINTAI
   git diff --stat origin/main                        # the whole release: read it
   git push -u origin release/${TAG#v}
 
-Then open the pull request on GitHub and wait for its checks. Don't press a merge button: it
+Then open the pull request on GitHub and wait for its checks. After that, dev/Land-Release.sh
+${TAG#v} --evidence <file> (run in that clone) does the steps below with their checks, and asks
+before each one that can't be undone. By hand: don't press a merge button: it
 would write a new commit under your account. Land the reviewed commit itself, as a fast-forward
 (the main ruleset's bypass; GitHub then marks the pull request merged), and check that main is
 that commit:

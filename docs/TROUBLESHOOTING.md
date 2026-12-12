@@ -62,7 +62,7 @@ the message names.
 
 | What you see | What it means | What to do |
 |---|---|---|
-| `… is not signed by a key this kit trusts (config\release-signers): not installed, the kit stays as it is.` | The newest release on the project's page isn't signed with the release key | Build with the kit as it is. Report it ([SECURITY.md](../SECURITY.md#reporting-a-vulnerability)) |
+| `… is not signed by a key this kit trusts (config\release-signers): not installed, the kit stays as it is.` | The newest release on the project's page isn't signed with a key this kit trusts. A kit from 0.1.0-beta always shows this: the release key was replaced in 0.1.1-beta | From 0.1.0-beta: update by hand once ([SECURITY.md, Verifying a release](../SECURITY.md#verifying-a-release)). Otherwise build with the kit as it is, and report it ([SECURITY.md](../SECURITY.md#reporting-a-vulnerability)) |
 | `… is the signed release '…' under another name: not installed, the kit stays as it is.` | An older release was published again under a newer version number: an attempt to take your kit back to an older version | Build with the kit as it is. Report it ([SECURITY.md](../SECURITY.md#reporting-a-vulnerability)) |
 | `… does not contain this kit's current version (it is older, or from another history): not installed, the kit stays as it is.` | The newest release isn't a later version of the kit you have. Also shown when you made commits of your own in `C:\W11Kit` | Commits of your own: check the release ([verifying a release](../SECURITY.md#verifying-a-release)) and move to it with Git yourself. If the project has announced that it rewrote its history: clone the release afresh into a new folder and check it. Otherwise build with the kit as it is and report it |
 

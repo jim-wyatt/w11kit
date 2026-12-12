@@ -5,7 +5,8 @@ Notable changes to W11Kit, newest first. What the kit is and how to use it:
 
 ## 0.1.1-beta: December updates and polish (2026-12-12)
 
-Nothing in this release is breaking: update the kit and build as before.
+Nothing in this release changes how you build. One step by hand: a kit from 0.1.0-beta can't
+update itself to this release, because the release key was replaced (below).
 
 **Windows build:** 26300.10253, from the pins in `config/updates.json`: cumulative update
 KB5143899, .NET Framework KB5137299, Safe OS KB5135568, Setup KB5135609. Tested with a build and
@@ -20,10 +21,15 @@ the Hyper-V VM test (`RESULT: PASS`) for the `legion-t5` and `generic` profiles.
   its final release, and refuses an old signed release published again under a newer name, and
   a release that does not contain the kit's current version
   ([verifying a release](SECURITY.md#verifying-a-release)).
-- **A second release key**: `config/release-signers` now also trusts a backup key
-  (`w11kit-release-backup`, fingerprint `SHA256:4QzfH2kK0S1I6M/oIMVKdAVpX8W5EBz1qzBUbChN9Ss`), kept
-  off the maintainer's PC. It signs only if the first key is lost, so the kit's update keeps
-  working then ([if the release key is lost or stolen](SECURITY.md#if-the-release-key-is-lost-or-stolen)).
+- **New release keys, and a second one.** The key that signed 0.1.0-beta can no longer sign
+  (it was not stolen: its passphrase is lost), so 0.1.1-beta is signed with a new key,
+  `w11kit-release` (`SHA256:uWFQlIT21+GvIzw44pbTT3/Pa7Va9Rx8R77rL4HMdf4`). A backup key,
+  `w11kit-release-backup` (`SHA256:L6rRed9XGBMWDeQ89yPS1lAlntMhTicrpnOf8FQfJEE`), is kept
+  off the maintainer's PC and signs only if the first is lost, so from this release on the kit's
+  update keeps working then ([if the release key is lost or stolen](SECURITY.md#if-the-release-key-is-lost-or-stolen)).
+  **A kit from 0.1.0-beta refuses this update**, because it trusts only the old key: update it by
+  hand once ([how](SECURITY.md#verifying-a-release)), and compare the new key's fingerprint with
+  SECURITY.md on the project's page.
 - **The guide checks the kit before it runs.** Step 2 now installs Git first and clones and checks
   the signed release before any of the kit's scripts run. The ZIP download stays for those who
   can't install Git, marked as not checked.

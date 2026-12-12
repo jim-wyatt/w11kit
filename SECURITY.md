@@ -92,9 +92,9 @@ standard accounts on the build PC: that is what the folder lock is for.
 ### Verifying a release
 
 Releases are git tags `v<version>`, signed with the project's release key, an SSH key
-(fingerprint `SHA256:+pRxQySeKITmU6beE9HVVONgKIsFkerKYeY3xZ5h6gc`). A second key, kept off the
+(fingerprint `SHA256:uWFQlIT21+GvIzw44pbTT3/Pa7Va9Rx8R77rL4HMdf4`). A second key, kept off the
 maintainer's PC, signs only if the first is lost (`w11kit-release-backup`, fingerprint
-`SHA256:4QzfH2kK0S1I6M/oIMVKdAVpX8W5EBz1qzBUbChN9Ss`). The public halves of both are in
+`SHA256:L6rRed9XGBMWDeQ89yPS1lAlntMhTicrpnOf8FQfJEE`). The public halves of both are in
 [config/release-signers](config/release-signers). Check a clone of a release, in a Command Prompt:
 
 ```
@@ -105,6 +105,30 @@ It prints `Good "git" signature for w11kit-release` (or `w11kit-release-backup`)
 fingerprint. Compare that with the fingerprints above, as shown on the project's page. Then check that the release was signed
 under its own name: `git -C C:\W11Kit cat-file tag v0.1.1-beta` shows a line `tag v0.1.1-beta`
 (an old release published again under a newer name shows its old name there).
+
+**Releases before 0.1.1-beta** were signed with an earlier key, replaced in 0.1.1-beta and
+no longer used: `w11kit-release`, fingerprint `SHA256:+pRxQySeKITmU6beE9HVVONgKIsFkerKYeY3xZ5h6gc`. To check such a
+tag, verify it against a file holding this one line:
+
+```
+w11kit-release namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDAreytbl/cUFRWNIGyxQxODf8ebtMtFFKMxsWqIIU16
+```
+
+**A kit from 0.1.0-beta** trusts only that earlier key, so its update refuses 0.1.1-beta and every
+later release (`… is not signed by a key this kit trusts`). Update it by hand, once, as
+administrator in a Command Prompt:
+
+```
+git -C C:\W11Kit fetch --tags origin
+git -C C:\W11Kit show v0.1.1-beta:config/release-signers > C:\W11Kit\work\release-signers-new
+git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/work/release-signers-new verify-tag v0.1.1-beta
+```
+
+The last line must print `Good "git" signature for w11kit-release` with the fingerprint above, as
+shown on the project's page: that comparison is what makes the new key trusted, as at a first
+download. Then `git -C C:\W11Kit -c advice.detachedHead=false checkout --quiet v0.1.1-beta`, and
+delete `C:\W11Kit\work\release-signers-new`. From then on the kit's own update works again.
+Anything else: stop, and [report it](#reporting-a-vulnerability).
 
 On GitHub, the release's tag also shows **Verified**. That shows only that the signing key is
 registered on the maintainer's GitHub account: whoever controls that account could register

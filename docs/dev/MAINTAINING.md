@@ -343,6 +343,10 @@ comes from `TAG` in `dev/Export-Public.sh`: raise it with the CHANGELOG section.
 3. Push the branch and open the pull request on GitHub. Its text is the CHANGELOG section, and it
    closes the open *update pins* issue if there is one. Wait for the lint and CodeQL checks
    (Scorecard runs after the merge).
+   Steps 4 to 6 are one script, run in that clone: `bash <kit>/dev/Land-Release.sh <version>
+   --evidence <file>` (one `--evidence` per evidence file). It checks the commit, lands it, signs
+   and verifies the tag, pushes it and creates the draft release, and asks before each step that
+   can't be undone. Run it again after a stop: steps already done are checked and skipped.
 4. Land it as a **fast-forward**: `git push origin release/<version>:main`, with the `main`
    ruleset's bypass (the maintainer's, mode *always*). Don't use a merge button: squash or merge
    writes a new commit under the account of whoever presses it, so the reviewed commit and its
@@ -381,6 +385,14 @@ the maintainer's GitHub account, each with its own passphrase:
 keep working. In that same release, make a new backup key, list it in `config/release-signers`
 instead of the lost key, register it on GitHub, and say so in the CHANGELOG. Kits that update to
 that release trust the new list from then on.
+
+**If both keys are lost** (or the main key is lost before any release trusts a backup): make a
+new pair, list both in `config/release-signers` instead of the old keys, register them on GitHub
+and remove the old ones, and sign the next release with the new main key. Kits that trust only
+the old keys refuse that update: the CHANGELOG and SECURITY.md (*Verifying a release*) say how to
+update by hand once, and SECURITY.md keeps the retired key's line, so older tags can still be
+checked. Make each passphrase in a password manager, and prove it from there
+(`ssh-keygen -y -f <key>`) before the key signs anything.
 
 **If a key is stolen:** follow [SECURITY.md](../../SECURITY.md#if-the-release-key-is-lost-or-stolen):
 a security advisory with the new key's fingerprint, a release signed with a new key, and the
