@@ -5,6 +5,9 @@ Notable changes to W11Kit, newest first. What the kit is and how to use it:
 
 ## Unreleased
 
+- **The scores, up to date.** The README now says the OpenSSF Best Practices self-assessment is at
+  *passing* and Scorecard scores 8 of 10, with the reasons for its low checks
+  ([README](README.md#where-this-is-going)).
 - **How the checks fit together.** DECISIONS describes the two sides: the working repository's
   CI builds and VM-tests the image, the public repository's CI checks everything that arrives,
   and only results cross, pushed by the maintainer
