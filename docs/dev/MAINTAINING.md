@@ -413,7 +413,7 @@ comes from `TAG` in `dev/Export-Public.sh`: raise it with the CHANGELOG section.
    neutral name would not be what lands. GitHub marks the pull request merged when its commit
    reaches `main`. Check that `origin/main` is the reviewed commit (the printed command), then
    close the outside contributors' pull requests with a link to the release
-   ([CONTRIBUTING](../../CONTRIBUTING.md#how-an-accepted-pull-request-reaches-a-release)).
+   ([CONTRIBUTING](../../.github/CONTRIBUTING.md#how-an-accepted-pull-request-reaches-a-release)).
 5. On that commit: make the signed tag with the release key, check it with `verify-tag`,
    and push the tag. GitHub shows it as **Verified** (the release key is a signing key of the
    maintainer's account, and the tagger address, the export's `--author-email`, is one of that
@@ -422,8 +422,11 @@ comes from `TAG` in `dev/Export-Public.sh`: raise it with the CHANGELOG section.
    maintainer can push tags: the `release tags` ruleset stops anyone else from creating a `v*`
    tag, and anyone from moving or deleting one.
 6. Create the GitHub release as a **draft** from the tag, with the CHANGELOG section as its notes.
-   Attach the test evidence: `python3 dev/Get-ReleaseEvidence.py <results folder of the passed
-   test> --release <version>` writes `evidence-<profile>.md` (the result, the Windows build, the
+   Attach the test evidence. Each passed CI run already wrote `evidence-<profile>.md` in its
+   results folder (with the image-input hash and no version: the version isn't known then), and
+   `Land-Release.sh --evidence` takes that file as it is. To put the version in the title, run
+   `python3 dev/Get-ReleaseEvidence.py <results folder of the passed
+   test> --release <version>`, which writes `evidence-<profile>.md` (the result, the Windows build, the
    update files, the baselines with their SHA-256, the image checks and the VM test summary). It
    needs the test's build manifest (next to the tested ISO, or given with `--manifest`), so a
    release carries one file for each passed test whose manifest was kept, not one for every
@@ -507,7 +510,7 @@ update by hand once, and SECURITY.md keeps the retired key's line, so older tags
 checked. Make each passphrase in a password manager, and prove it from there
 (`ssh-keygen -y -f <key>`) before the key signs anything.
 
-**If a key is stolen:** follow [SECURITY.md](../../SECURITY.md#if-the-release-key-is-lost-or-stolen):
+**If a key is stolen:** follow [SECURITY.md](../../.github/SECURITY.md#if-the-release-key-is-lost-or-stolen):
 a security advisory with the new key's fingerprint, a release signed with a new key, and the
 stolen key taken out of `config/release-signers` and off the GitHub account. Kits that never
 update keep trusting it: the advisory says to clone afresh.

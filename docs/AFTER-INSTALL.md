@@ -141,7 +141,7 @@ called *supervisor password*).
 few minutes at the PC could otherwise start it from a USB stick or from the network with an old,
 faulty Microsoft start-up program that the firmware still trusts, and get the disk key handed
 over. With the three settings below, the PC starts only from its own disk.
-([Threat model](../SECURITY.md#threat-model-what-is-left-open-and-what-closes-it))
+([Threat model](../.github/SECURITY.md#threat-model-what-is-left-open-and-what-closes-it))
 
 1. Read [Before any BIOS change](GUIDE.md#before-any-bios-change) and pause BitLocker as it says.
 2. In the BIOS, set the **administrator (supervisor) password**. Your profile's README names the

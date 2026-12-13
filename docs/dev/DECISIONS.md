@@ -320,7 +320,7 @@ instead of sleeping keeps the key out of memory while the PC is off.
 
 **Cost.** Someone who takes the whole PC can start it up to the Windows sign-in screen. What that
 leaves open, and what closes it, is in
-[SECURITY.md](../../SECURITY.md#threat-model-what-is-left-open-and-what-closes-it). The validator
+[SECURITY.md](../../.github/SECURITY.md#threat-model-what-is-left-open-and-what-closes-it). The validator
 warns until `C:` is encrypted.
 
 ### No second hardening tool
@@ -563,7 +563,7 @@ a release needs ([above](#a-release-is-proven-by-the-vm-test)) (its message says
 did, from the test runs' own records), and the kit's update never
 installs it (it takes only signed `v*` tags). A kit checked out on `next` is not updated at all:
 the next release is a new commit on `main`, which does not contain the `next` commits, so the
-update refuses it ([SECURITY](../../SECURITY.md#verifying-a-release)); clone a release afresh.
+update refuses it ([SECURITY](../../.github/SECURITY.md#verifying-a-release)); clone a release afresh.
 The history of `next` has a merge after each release, and publishing it is one more step after
 each batch ([MAINTAINING](MAINTAINING.md#publishing-an-interim-version)).
 
@@ -612,9 +612,9 @@ every claim stays checkable: the signed tag, the evidence, the pins it names.
 
 **Cost.** A release or an interim version needs the maintainer at the keyboard. The VM test's
 logs are not public: its evidence is what the test printed on the maintainer's PC, checked by
-the export's allow-list and deny-list ([GOVERNANCE](../../GOVERNANCE.md#what-stands-in-for-a-second-reviewer)).
+the export's allow-list and deny-list ([GOVERNANCE](../../.github/GOVERNANCE.md#what-stands-in-for-a-second-reviewer)).
 A contribution reaches the build PC only after the maintainer has read it in full
-([CONTRIBUTING](../../CONTRIBUTING.md#how-an-accepted-pull-request-reaches-a-release)).
+([CONTRIBUTING](../../.github/CONTRIBUTING.md#how-an-accepted-pull-request-reaches-a-release)).
 
 ## Outside the kit's job
 

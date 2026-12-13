@@ -348,7 +348,7 @@ What needs what:
 | Change | Needs |
 |---|---|
 | Documentation only | The syntax gate |
-| A profile | The syntax gate; a build and a VM test if you can run them ([Contributing a hardware profile](../../CONTRIBUTING.md#contributing-a-hardware-profile)) |
+| A profile | The syntax gate; a build and a VM test if you can run them ([Contributing a hardware profile](../../.github/CONTRIBUTING.md#contributing-a-hardware-profile)) |
 | The build, the payload, the validator, a config file | The syntax gate, a test build (`Run-Build.cmd -TestBuild`) and `Run-VmTest.cmd` ending in `RESULT: PASS` |
 
 Put in the description:

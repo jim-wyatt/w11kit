@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        How to make and test a profile: [CONTRIBUTING.md](../blob/main/CONTRIBUTING.md#contributing-a-hardware-profile)
+        How to make and test a profile: [CONTRIBUTING.md](../blob/main/.github/CONTRIBUTING.md#contributing-a-hardware-profile)
         and [docs/reference/PROFILES.md](../blob/main/docs/reference/PROFILES.md). Remove personal data (computer name,
         MAC addresses, user names, serial numbers) from everything you paste. Never paste a product key.
   - type: input

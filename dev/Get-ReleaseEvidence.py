@@ -3,7 +3,11 @@
 # SPDX-FileCopyrightText: 2026 The W11Kit contributors
 """Writes the test evidence of one passed VM test, for a release's assets:
 
-    python3 dev/Get-ReleaseEvidence.py <results folder> --release 0.1.1-beta [--commit <sha>] [--out <file>]
+    python3 dev/Get-ReleaseEvidence.py <results folder> [--release 0.1.1-beta] [--commit <sha>] [--out <file>]
+
+Without --release the file says "no version yet" and names the image-input hash: that is what a
+CI run writes after a pass (the version isn't known then); a release may attach it as it is, or
+the maintainer runs this again with --release to put the version in the title.
 
 <results folder> holds one test's RESULT and vmtest.log (a CI run's C:\\W11Kit\\work\\ci\\<run>,
 or the files of a test by hand); the build manifest is found next to the ISO named in RESULT,
@@ -34,6 +38,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -161,6 +166,7 @@ def denied(text, deny_file, allow_file=None):
     hits = []
     with open(deny_file, encoding='utf-8') as f:
         lines = f.read().split('\n')
+    have_grep = shutil.which('grep') is not None   # the build PC (Windows) has none on its PATH
     for n, line in enumerate(lines, 1):
         line = line.rstrip('\r\n')
         if not line.strip() or line.startswith('#'):
@@ -168,8 +174,17 @@ def denied(text, deny_file, allow_file=None):
         opt, pat = ['-i'], line
         if line.startswith('CASE:'):
             opt, pat = [], line[5:]
-        r = subprocess.run(['grep', '-q', '-E'] + opt + ['-e', pat], input=text, text=True)
-        if r.returncode == 0:
+        if have_grep:
+            hit = subprocess.run(['grep', '-q', '-E'] + opt + ['-e', pat], input=text, text=True).returncode == 0  # nosec B603 B607
+        else:
+            # Python's re for grep -E, line by line like grep. A pattern it can't read is a hit:
+            # the check fails closed
+            try:
+                rx = re.compile(pat, re.I if opt else 0)
+                hit = any(rx.search(t) for t in text.split('\n'))
+            except re.error:
+                hit = True
+        if hit:
             hits.append('deny-list line %d' % n)   # the number, never the pattern
     return hits
 
@@ -209,8 +224,10 @@ def evidence(release, result, log, manifest, image=None):
     if passed != ['RESULT: PASS']:
         raise ValueError('RESULT says %s, not one RESULT: PASS' % (passed or 'nothing'))
     profile = manifest.get('profile', '?')
-    finished = next((l.split(' ', 1)[1] for l in result.split('\n') if l.startswith('finished ')), '?')
-    md = ['# W11Kit %s: VM test evidence, profile `%s`' % (release, profile), '',
+    # A CI run writes this file before its RESULT has a 'finished' line: its 'started' day then
+    finished = next((l.split(' ', 1)[1] for w in ('finished ', 'started ') for l in result.split('\n') if l.startswith(w)), '?')
+    title = 'W11Kit %s' % release if release else 'W11Kit (no version yet; image inputs %s)' % (image or '?')[:12]
+    md = ['# %s: VM test evidence, profile `%s`' % (title, profile), '',
           'A build of the kit and its unattended install in a Hyper-V VM (Secure Boot, TPM), graded',
           'against `config/vm-expected.json`. How the test works: docs/dev/TESTING.md.', '',
           '| | |', '|---|---|',
@@ -265,7 +282,7 @@ def main():
     ap.add_argument('results', nargs='?')
     ap.add_argument('--image-hash', metavar='COMMIT', help='print the image-input hash of COMMIT and stop')
     ap.add_argument('--repo', default=KIT, help='the git folder for --image-hash and the commit check (default: this kit)')
-    ap.add_argument('--release', help='the release version, e.g. 0.1.1-beta')
+    ap.add_argument('--release', help='the release version, e.g. 0.1.1-beta (default: none: the title says no version yet)')
     ap.add_argument('--manifest', help='the build manifest (default: next to the ISO in RESULT, else that ISO\'s manifest in the results folder)')
     ap.add_argument('--commit', help='the commit being released (default: this kit folder\'s HEAD)')
     ap.add_argument('--out', help='output file (default: evidence-<profile>.md here)')
@@ -276,8 +293,8 @@ def main():
         except ValueError as e:
             sys.exit('IMAGE HASH FAILED: %s' % e)
         return
-    if not a.results or not a.release:
-        ap.error('the results folder and --release are needed')
+    if not a.results:
+        ap.error('the results folder is needed')
     result = read_text(os.path.join(a.results, 'RESULT'))
     log = read_text(os.path.join(a.results, 'vmtest.log'))
     mpath = a.manifest or find_manifest(a.results, result)

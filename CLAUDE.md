@@ -110,4 +110,4 @@ Details: [docs/dev/BUILD-INTERNALS.md](docs/dev/BUILD-INTERNALS.md).
 | [docs/dev/BUILD-INTERNALS.md](docs/dev/BUILD-INTERNALS.md) | How the build works |
 | [docs/dev/TESTING.md](docs/dev/TESTING.md) | How the image is checked; status |
 | [MAINTAINING](docs/dev/MAINTAINING.md), [DEPENDENCIES](docs/dev/DEPENDENCIES.md) | Moving the pins, new baselines; every external input |
-| [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) | How to contribute; threat model and reporting |
+| [CONTRIBUTING.md](.github/CONTRIBUTING.md), [SECURITY.md](.github/SECURITY.md) | How to contribute; threat model and reporting |

@@ -231,6 +231,35 @@ class ReleaseEvidence(unittest.TestCase):
         self.assertNotIn('0123abc', text)          # a private commit hash
         self.assertEqual(ev.check(text, ev.secrets_of(self.MANIFEST)), [])
 
+    def test_run_evidence_has_no_version_and_dates_from_started(self):
+        # A CI run writes the file right after the pass: no version yet, no 'finished' line yet
+        result = 'started 2026-12-11T20:00:00 run 7\nbuilt x\nRESULT: PASS\n'
+        text = ev.evidence(None, result, self.LOG, self.MANIFEST, 'a' * 64)
+        self.assertTrue(text.startswith('# W11Kit (no version yet; image inputs aaaaaaaaaaaa)'))
+        self.assertIn('| Tested | 2026-12-11 |', text)
+        self.assertIn('| Image-input hash | `%s` |' % ('a' * 64), text)
+        self.assertEqual(ev.check(text, ev.secrets_of(self.MANIFEST)), [])
+        self.assertIn('# W11Kit 1.0:', ev.evidence('1.0', result, self.LOG, self.MANIFEST))
+
+    def test_deny_list_without_grep(self):
+        # The build PC has no grep on its PATH: the same lines must still be caught there
+        import shutil
+        import tempfile
+        with tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False, encoding='utf-8') as f:
+            f.write('# comment\nsecret-word\nCASE:Exact[A-Z]+\n(unclosed\n')
+        old = shutil.which
+        try:
+            shutil.which = lambda name, *a, **k: None
+            hits = ev.denied('a Secret-Word here', f.name)
+            self.assertIn('deny-list line 2', hits)
+            self.assertNotIn('deny-list line 3', hits)           # case-sensitive line, no match
+            self.assertIn('deny-list line 3', ev.denied('ExactABC', f.name))
+            self.assertIn('deny-list line 4', hits)              # a pattern re can't read fails closed
+            self.assertEqual(ev.denied('nothing', os.devnull), [])
+        finally:
+            shutil.which = old
+            os.unlink(f.name)
+
     def test_failed_test_is_refused(self):
         with self.assertRaises(ValueError):
             ev.evidence('1.0', 'RESULT: FAIL\n', self.LOG, self.MANIFEST)

@@ -32,7 +32,7 @@ docs/dev/reviews/STIG-REVIEW.md, docs/dev/reviews/STIG-REVIEW-rules.csv
   DISA accepts no liability for the consequences of applying STIG settings and
   does not endorse this project.
 
-CODE_OF_CONDUCT.md refers to the Contributor Covenant 2.1
+.github/CODE_OF_CONDUCT.md refers to the Contributor Covenant 2.1
   (https://www.contributor-covenant.org), CC BY 4.0. Its text is not copied.
 
 Not in this repository: fetched or supplied by you at build time

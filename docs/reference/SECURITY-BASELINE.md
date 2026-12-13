@@ -11,7 +11,7 @@ All of it is applied during first-boot setup into the PC's local Group Policy, s
 the settings in place by itself. What you will notice in daily use is one table:
 [What is different on this PC](../AFTER-INSTALL.md#what-is-different-on-this-pc). What the kit is
 designed to protect against is in
-[SECURITY.md](../../SECURITY.md#what-the-kit-is-designed-to-do-and-what-it-doesnt).
+[SECURITY.md](../../.github/SECURITY.md#what-the-kit-is-designed-to-do-and-what-it-doesnt).
 
 ## How the baselines are applied
 
@@ -676,7 +676,7 @@ updates can one day refuse an old one, so write the stick again after each month
 
 **Not done: revoking the 2011 boot manager.** See [Considered, not adopted](#considered-not-adopted)
 and, for what that leaves open,
-[the threat model](../../SECURITY.md#threat-model-what-is-left-open-and-what-closes-it).
+[the threat model](../../.github/SECURITY.md#threat-model-what-is-left-open-and-what-closes-it).
 
 ### Optional Brave policies
 
@@ -752,7 +752,7 @@ main decisions are in [DECISIONS](../dev/DECISIONS.md).
 | The ISO holds the two one-time passwords, hidden but not encrypted | An unattended install must carry them | New for every build; both accounts must change them at first sign-in; Setup's cached copies are deleted and the validator checks that. Keep the ISO and the stick private until then |
 | The finished ISOs in `C:\W11Kit\work` are readable by every user of the build PC | The folder lock makes the build's folders read-only for other users, not hidden | The same as above. Delete ISOs you no longer need |
 | The source ISO is read from a user's `Downloads` folder | Microsoft's ISO is downloaded once, by hand, in a browser | Its SHA-256 hash is pinned and checked before the build uses it |
-| BitLocker unlocks from the TPM alone, with no PIN | A PC that wakes over the network must start by itself | Hibernate instead of sleep, DMA protection, a BIOS password. The full picture is in [the threat model](../../SECURITY.md#threat-model-what-is-left-open-and-what-closes-it) |
+| BitLocker unlocks from the TPM alone, with no PIN | A PC that wakes over the network must start by itself | Hibernate instead of sleep, DMA protection, a BIOS password. The full picture is in [the threat model](../../.github/SECURITY.md#threat-model-what-is-left-open-and-what-closes-it) |
 | Some protections are off or not forced: Administrator protection, Smart App Control (left to Windows) | Each one blocks building the next ISO or programs you build yourself | Defender with tamper protection, SmartScreen set to Block, 17 ASR rules, blocking of potentially unwanted apps |
 | The browser block for administrators can be removed by an administrator | A deny-list is an aid, not a boundary | The validator FAILs when it is missing |
 

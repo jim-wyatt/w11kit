@@ -14,12 +14,12 @@ body:
         on your Desktop (drag it into *Anything else*). It collects the log excerpts and the
         FAIL / WARN rows asked for below with that personal data already replaced, and never reads
         the passwords files. Look inside the zip before you attach it.
-        A security problem goes to [SECURITY.md](../blob/main/SECURITY.md), not here.
+        A security problem goes to [SECURITY.md](../blob/main/.github/SECURITY.md), not here.
   - type: input
     id: commit
     attributes:
       label: Kit release
-      description: "`git describe --tags` in your kit folder (e.g. C:\\W11Kit). A ZIP copy: the version in its CHANGELOG.md."
+      description: "`git describe --tags` in your kit folder (e.g. C:\\W11Kit). A ZIP copy: the version in its docs/CHANGELOG.md."
       placeholder: v0.1.2-beta
     validations:
       required: true

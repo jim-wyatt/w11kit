@@ -114,8 +114,8 @@ if gh release view "$TAG" >/dev/null 2>&1; then
     echo "   a release for $TAG exists: $(gh release view "$TAG" --json url,isDraft -q '"\(.url) (draft: \(.isDraft))"')"
 else
     NOTES=$(mktemp); trap 'rm -f "$NOTES"' EXIT
-    awk -v v="## $VERSION" 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > "$NOTES"
-    [[ -s $NOTES ]] || die "no section '## $VERSION' in CHANGELOG.md"
+    awk -v v="## $VERSION" 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' docs/CHANGELOG.md > "$NOTES"
+    [[ -s $NOTES ]] || die "no section '## $VERSION' in docs/CHANGELOG.md"
     (( ${#EVIDENCE[@]} )) || die "give at least one --evidence file: a release with no file attached is not seen by Scorecard's Signed-Releases check"
     ask "Create a DRAFT release for $TAG with the CHANGELOG notes and ${#EVIDENCE[@]} evidence file(s)?"
     PRE=(); [[ $VERSION == *-* ]] && PRE=(--prerelease)   # 0.1.1-beta: a pre-release, as GitHub marks it
