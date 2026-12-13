@@ -513,7 +513,9 @@ been installed once from the kit.
 
 **Cost.** Until that reinstall, those checks are listed as not proven
 ([TESTING, Status](TESTING.md#status)), and a release can carry a fault that only real hardware
-shows.
+shows. The kit leaves beta only after a full lifecycle test on real hardware: an install from a
+stick, BitLocker with the kit's script, a later *Validate PC* run, and restoring the build
+inputs and rebuilding on the installed PC.
 
 ### One public commit per release, through a pull request
 
@@ -564,6 +566,47 @@ the next release is a new commit on `main`, which does not contain the `next` co
 update refuses it ([SECURITY](../../SECURITY.md#verifying-a-release)); clone a release afresh.
 The history of `next` has a merge after each release, and publishing it is one more step after
 each batch ([MAINTAINING](MAINTAINING.md#publishing-an-interim-version)).
+
+### CI: the working repository proves, the public repository verifies
+
+**Decision.** Checks run on two sides, and only results cross between them.
+
+```
+working repository and its CI                     public repository (GitHub)
+(the maintainer's build PC, not public)           (GitHub's own runners)
+-----------------------------------------         -----------------------------------------
+before every merge: the syntax gate and the        every push and pull request: the same
+unit tests                                         checks, CodeQL, fuzzing; Scorecard
+every change to the image: a build and the
+hands-off VM test, as administrator
+          |                                                     ^
+          |  the maintainer pushes, by hand:                    |
+          +--> next: one commit per batch, with a line saying --+
+          |    whether it passed the VM test
+          +--> main: one commit per release, a signed tag, -----+
+               the test evidence as release assets
+```
+
+The working repository's CI proves: it builds the image and runs the VM test, and it keeps its
+logs, run numbers and host names to itself. What it publishes is the outcome: the `next` commit
+with its VM-test line ([above](#interim-versions-on-the-public-branch-next)), and each release
+with its evidence ([above](#a-release-is-proven-by-the-vm-test)). The public repository's CI
+checks every change that arrives and the repository itself. Nothing is pushed to GitHub
+automatically: the build PC holds no GitHub credential, and every public commit and tag is
+pushed by the maintainer, who signs the tags. No public workflow runs on the build PC.
+
+**Why.** The build PC runs the build as administrator: a credential there that could push to
+the public repository, or a public workflow able to reach it, would make it the most valuable
+target in the project. Running the same check scripts on both sides means a problem shows
+before anything is exported, and the two sides can't drift apart. Publishing outcomes, not the
+working process, keeps the public history readable and keeps private names out of it, while
+every claim stays checkable: the signed tag, the evidence, the pins it names.
+
+**Cost.** A release or an interim version needs the maintainer at the keyboard. The VM test's
+logs are not public: its evidence is what the test printed on the maintainer's PC, checked by
+the export's allow-list and deny-list ([GOVERNANCE](../../GOVERNANCE.md#what-stands-in-for-a-second-reviewer)).
+A contribution reaches the build PC only after the maintainer has read it in full
+([CONTRIBUTING](../../CONTRIBUTING.md#how-an-accepted-pull-request-reaches-a-release)).
 
 ## Outside the kit's job
 

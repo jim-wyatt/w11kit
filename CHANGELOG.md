@@ -3,6 +3,14 @@
 Notable changes to W11Kit, newest first. What the kit is and how to use it:
 [README.md](README.md).
 
+## Unreleased
+
+- **How the checks fit together.** DECISIONS describes the two sides: the working repository's
+  CI builds and VM-tests the image, the public repository's CI checks everything that arrives,
+  and only results cross, pushed by the maintainer
+  ([DECISIONS](docs/dev/DECISIONS.md#ci-the-working-repository-proves-the-public-repository-verifies)).
+  The kit leaves beta only after a full lifecycle test on real hardware.
+
 ## 0.1.2-beta: stricter checks, interim versions in the open (2026-12-12)
 
 Nothing in this release changes how you build: update the kit and build as before.
