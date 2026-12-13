@@ -68,8 +68,9 @@ jobs:
       - name: PSScriptAnalyzer (security and correctness rules)
         shell: powershell
         # Pinned: the PowerShell Gallery package of this version, its SHA-256, and Microsoft's
-        # signature on the module's files (docs/dev/DEPENDENCIES.md). Errors fail the job;
-        # warnings are listed. Style rules the kit breaks on purpose are left out.
+        # signature on the module's files (docs/dev/DEPENDENCIES.md). Errors fail the job, and so
+        # do warnings, except those reviewed in dev/pssa-known-warnings.txt, up to the count
+        # listed there. Style rules the kit breaks on purpose are left out.
         env:
           PSSA_VERSION: '1.25.0'
           PSSA_SHA256: '14E634C828EB98EFB9F40B2918BA90F139ED5ECCDF663A2A747736D996995D60'
@@ -94,14 +95,29 @@ jobs:
           $files = @(Get-ChildItem -Recurse -File -Filter *.ps1 | Where-Object { $_.Extension -eq '.ps1' -and $_.FullName -notmatch '\\\.git\\' })
           $found = @(foreach ($f in $files) { Invoke-ScriptAnalyzer -Path $f.FullName -Severity Error, Warning -ExcludeRule $exclude })
           $found | Group-Object Severity, RuleName | Sort-Object Count -Descending | Format-Table Count, Name -AutoSize | Out-String -Width 200
+          # The reviewed warnings: '<count> <rule> <file>' per line
+          $known = @{}
+          foreach ($line in [IO.File]::ReadAllLines((Join-Path $root 'dev\pssa-known-warnings.txt'))) {
+              if ($line -match '^\s*(#|$)') { continue }
+              if ($line -notmatch '^\s*(\d+)\s+(\S+)\s+(\S+)\s*$') { "dev/pssa-known-warnings.txt: can't read '$line'"; exit 1 }
+              $known["$($Matches[3])|$($Matches[2])"] = [int]$Matches[1]
+          }
+          $seen = @{}
           foreach ($r in $found) {
               $rel = $r.ScriptPath.Substring($root.Length + 1)
-              if ("$($r.Severity)" -eq 'Error') { "::error file=$($rel -replace '\\', '/'),line=$($r.Line)::$($r.RuleName): $($r.Message)" }
-              else { "${rel}:$($r.Line): $($r.RuleName): $($r.Message)" }
+              $where = "file=$($rel -replace '\\', '/'),line=$($r.Line)"
+              if ("$($r.Severity)" -eq 'Error') { "::error ${where}::$($r.RuleName): $($r.Message)"; continue }
+              $key = "$rel|$($r.RuleName)"
+              $seen[$key] = 1 + [int]$seen[$key]
+              "${rel}:$($r.Line): $($r.RuleName): $($r.Message)"
           }
           $errors = @($found | Where-Object { "$($_.Severity)" -eq 'Error' }).Count
-          "$($files.Count) PowerShell files: $errors error(s), $($found.Count - $errors) warning(s)"
-          if ($errors) { exit 1 }
+          $over = @(foreach ($k in $seen.Keys) { if ($seen[$k] -gt [int]$known[$k]) { $k } })
+          foreach ($k in $over) { "::error::$($k -replace '\|', ': ') has $($seen[$k]) warning(s), $([int]$known[$k]) reviewed in dev/pssa-known-warnings.txt: fix the new one" }
+          $fewer = @(foreach ($k in $known.Keys) { if ([int]$seen[$k] -lt $known[$k]) { $k } })
+          foreach ($k in $fewer) { "${k}: $([int]$seen[$k]) warning(s), fewer than the $($known[$k]) listed: lower the count in dev/pssa-known-warnings.txt" }
+          "$($files.Count) PowerShell files: $errors error(s), $($found.Count - $errors) warning(s), $($over.Count) file and rule pair(s) over the reviewed count"
+          if ($errors -or $over.Count) { exit 1 }
 
       - name: JSON parses (config, profiles)
         shell: powershell

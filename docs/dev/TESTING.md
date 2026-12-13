@@ -279,8 +279,9 @@ same checks on every push and pull request, on GitHub's own runners:
 
 - a Windows job: the PowerShell 5.1 parse, the updater test (`dev/Test-KitUpdate.ps1`),
   [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer) (Microsoft's PowerShell
-  analyzer: an error-level finding, such as a plain-text password, fails the run; warnings are
-  listed; style rules the kit breaks on purpose, like `Write-Host`, are left out), the JSON files
+  analyzer: an error-level finding, such as a plain-text password, fails the run, and so does a
+  warning beyond the reviewed ones in `dev/pssa-known-warnings.txt`; style rules the kit breaks
+  on purpose, like `Write-Host`, are left out), the JSON files
   with `ConvertFrom-Json` (what the kit reads them with), and `config/autounattend.xml` is
   well-formed;
 - a Linux job: Python, `bash -n`, shellcheck (there a warning fails the run), the profile check,
@@ -293,6 +294,13 @@ same checks on every push and pull request, on GitHub's own runners:
     skips, and why, are in `dev/bandit.yaml`.
 
   They are pinned by hash ([DEPENDENCIES](DEPENDENCIES.md#the-repositorys-own-checks)).
+
+The working repository runs the same checks, at the same pins, on every pull request and every
+push to `main`, so a pull request that breaks the gate or the public export shows a failed check
+before it is merged. On top of GitHub's checks it runs the public-export check
+(`dev/Export-Public.sh --check-only`, with gitleaks at its pin:
+[MAINTAINING](MAINTAINING.md#the-public-export)). Its PowerShell 5.1 parse and updater test run on
+the build PC, outside the image jobs' queue, so they never wait for a build.
 
 It builds nothing, starts no VM and downloads nothing from Microsoft. A build and a VM test need
 an elevated Windows PC with Hyper-V: [CI](CI.md). A new push cancels the run it makes outdated.

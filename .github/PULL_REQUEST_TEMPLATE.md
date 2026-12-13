@@ -13,6 +13,9 @@
 
 ## Checklist
 
+- [ ] Tests: new functionality has tests, and a bug fix has a regression test (CONTRIBUTING.md,
+      "The test policy"), or this pull request says here why none can be written: <!-- reason -->
+
 - [ ] Docs updated in this PR for every changed setting, decision, check, default, option or message
       (CONTRIBUTING.md, "Docs change with the code"), and `CHANGELOG.md`
 - [ ] Security baseline: nothing weakened, or the exception is documented in

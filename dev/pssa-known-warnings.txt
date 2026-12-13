@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
+# PSScriptAnalyzer warnings reviewed and accepted, read by .github/workflows/lint.yml.
+# A warning fails the lint run unless its file and rule are listed here, and only up to the
+# count given: a new warning, in any file, fails. Lower a count when a warning is fixed;
+# never raise one without a reason on its line.
+#
+# count  rule                                   file
+#
+# Empty catch blocks: a step that may fail without harm, such as a cleanup, a probe for an
+# optional feature, or a log line; what follows checks the outcome.
+2   PSAvoidUsingEmptyCatchBlock            payload\Enable-BitLockerLocal.ps1
+1   PSAvoidUsingEmptyCatchBlock            payload\Invoke-ScheduledValidation.ps1
+4   PSAvoidUsingEmptyCatchBlock            payload\PostInstall.ps1
+17  PSAvoidUsingEmptyCatchBlock            payload\Test-InstalledPc.ps1
+5   PSAvoidUsingEmptyCatchBlock            scripts\Build-Iso.ps1
+3   PSAvoidUsingEmptyCatchBlock            scripts\Get-KitDiagnostics.ps1
+2   PSAvoidUsingEmptyCatchBlock            scripts\Invoke-DriverHarvest.ps1
+11  PSAvoidUsingEmptyCatchBlock            scripts\Invoke-KitLauncher.ps1
+2   PSAvoidUsingEmptyCatchBlock            scripts\KitAcl.ps1
+1   PSAvoidUsingEmptyCatchBlock            scripts\New-HardwareProfile.ps1
+3   PSAvoidUsingEmptyCatchBlock            scripts\Prepare-BuildPc.ps1
+# SHA-1: Microsoft names Update Catalog files by their SHA-1, so that is the hash to compare;
+# the file's Microsoft signature is checked right after it.
+1   PSAvoidUsingBrokenHashAlgorithms       scripts\Build-Iso.ps1
+# Used inside the command string built on the next lines, which the analyzer can't see.
+1   PSUseDeclaredVarsMoreThanAssignments   scripts\Invoke-KitLauncher.ps1

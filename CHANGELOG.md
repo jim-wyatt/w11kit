@@ -5,6 +5,16 @@ Notable changes to W11Kit, newest first. What the kit is and how to use it:
 
 ## Unreleased
 
+- **Best Practices: the test policy and coding standards.** CONTRIBUTING states the test policy
+  (new functionality has tests, a bug fix has a regression test or a reason) and which tools
+  enforce the coding rules. The pull request template asks for tests, SECURITY lists how a report
+  is handled, and GOVERNANCE and ROADMAP say silver is the target and why gold is not.
+  PSScriptAnalyzer warnings now fail the lint run, except the reviewed ones listed with their
+  reasons in `dev/pssa-known-warnings.txt`.
+- **Checks on every working-repository pull request.** A pull request there now runs the same
+  linters at the same pins, the unit tests, the syntax gate and the public-export check, plus the
+  PowerShell 5.1 parse and the updater test on the build PC
+  ([TESTING](docs/dev/TESTING.md#syntax-gate)).
 - **The scores, up to date.** The README now says the OpenSSF Best Practices self-assessment is at
   *passing* and at 84% of silver, with the silver criteria still unmet, and Scorecard scores 8 of 10,
   with the reasons for its low checks

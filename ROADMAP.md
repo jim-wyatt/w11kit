@@ -20,6 +20,11 @@ items under *Next* give it a tested baseline. What it covers, and what exists to
 - **Answers to the common objections** to Windows 11, each with its evidence.
 - **Supply chain**: build provenance (SLSA), and the OpenSSF Scorecard and Best Practices work.
 
+The OpenSSF Best Practices target is **silver**. Gold is not a target while there is one
+maintainer: it needs a bus factor of 2, contributors from outside the project and a second
+reviewer for every change, and one person cannot supply them
+([Governance](GOVERNANCE.md#the-openssf-best-practices-target)).
+
 What stays: Windows 11 Pro only, supported hardware only, your own licence, the guided console.
 
 ## Next

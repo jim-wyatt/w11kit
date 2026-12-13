@@ -17,6 +17,16 @@ What to expect: an acknowledgement within 7 days, an assessment and a plan withi
 credit in [CHANGELOG.md](CHANGELOG.md) when the fix ships, unless you prefer not to be named.
 Please give the maintainer a reasonable time to fix the problem before you disclose it.
 
+How a report is handled:
+
+1. You report it privately. The maintainer acknowledges it within 7 days.
+2. The maintainer reproduces it, decides whether it is in [scope](#scope), and tells you the
+   result and a plan within 30 days.
+3. The fix goes into a release. The release's entry in [CHANGELOG.md](CHANGELOG.md) describes the
+   problem and the fix, and names you, unless you asked not to be named.
+4. If the problem affects PCs already installed, an advisory under the *Security* tab says what
+   to do. You may publish your own write-up once the release is out.
+
 This is a beta maintained in spare time: only the newest release is supported, and a fix ships
 in the next release. There are no backports. Published advisories, if any, are under the
 repository's *Security* tab → *Advisories*; there are none so far.

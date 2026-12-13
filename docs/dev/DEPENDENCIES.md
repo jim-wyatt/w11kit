@@ -79,7 +79,7 @@ selected DISA STIG settings; the image is not STIG-compliant
 | actionlint (the lint workflow's Linux job), from its GitHub release | 1.7.12, `actionlint_1.7.12_linux_amd64.tar.gz` | The archive's SHA-256; Dependabot doesn't follow it | `.github/workflows/lint.yml` (`ACTIONLINT_VERSION`, `ACTIONLINT_SHA256`) | 2026-12-12 |
 | `actions/setup-python` (the fuzz workflow) | v7.1.0, by its full commit hash | The commit hash; Dependabot proposes newer ones | `.github/workflows/fuzz.yml` | 2026-12-12 |
 | atheris (the fuzz workflow), from PyPI | 3.1.0 | The SHA-256 of its wheels for CPython 3.12, 3.13 and 3.14 (`pip install --require-hashes --no-deps`); it needs no other package; Dependabot doesn't follow it | `.github/requirements-fuzz.txt` | 2026-12-12 |
-| gitleaks (the public export's secret check, on the maintainer's PC only) | 8.30.1, `gitleaks_8.30.1_linux_x64.tar.gz` | The archive's SHA-256, `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, checked by hand at install | `GITLEAKS_PIN` in `dev/Export-Public.sh` ([MAINTAINING](MAINTAINING.md#the-public-export)) | 2026-12-12 |
+| gitleaks (the public export's secret check, on the maintainer's PC and in the working repository's lint job) | 8.30.1, `gitleaks_8.30.1_linux_x64.tar.gz` | The archive's SHA-256, `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, checked by hand at install | `GITLEAKS_PIN` in `dev/Export-Public.sh` ([MAINTAINING](MAINTAINING.md#the-public-export)) | 2026-12-12 |
 
 ## Not pinned
 

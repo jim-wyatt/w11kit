@@ -43,6 +43,19 @@ commit per release, and one per batch on `next`, all under the neutral name
 `W11Kit contributors`. The automatic checks, the VM test evidence and the signed release above
 stand in for them.
 
+## The OpenSSF Best Practices target
+
+The target is the **silver** level of the OpenSSF Best Practices badge. It asks for what one
+maintainer can do and show: a stated test policy, coding standards that tools enforce, a
+documented response to vulnerability reports, and documented governance and roadmap. The
+project works toward it in the open ([ROADMAP](ROADMAP.md)).
+
+**Gold is not a target** while there is one maintainer. It asks for a bus factor of at least 2,
+a significant share of contributors who are not associated with the maintainer, and two people
+to review each change. One person cannot meet those, and the project will not claim them. The
+same limit is why the Scorecard checks named above stay low. Gold becomes possible only if
+other people take on that work.
+
 ## If the maintainer is gone
 
 The project depends on one person. If the maintainer stops (no release and no answer for three

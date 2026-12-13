@@ -40,6 +40,40 @@ hardware: device drivers, Wake-on-LAN, BitLocker, and the firmware starting the 
 when a change touches them. Pure documentation changes need only the syntax gate and working
 links.
 
+## The test policy
+
+- **New functionality comes with tests.** A new check, option, script or profile field is not
+  finished until something tests it: a case in `dev/Test-Units.py` for Python logic, a profile
+  rule in `dev/Test-Profiles.py`, a row in `config/vm-expected.json` or a validator check for what
+  the image contains, or the updater test in `dev/Test-KitUpdate.ps1`.
+- **Each bug fix comes with a regression test, where one can be written.** The test fails
+  without the fix and passes with it. Where none can be written (for example, it needs real
+  hardware or a state the VM can't reproduce), the pull request says why, and says how you
+  checked the fix instead.
+- The pull request template asks for one or the other.
+
+## Coding standards
+
+The rules are in the [working rules of CLAUDE.md](CLAUDE.md#working-rules) (Windows PowerShell 5.1
+only, how native tools are run, no secrets printed, docs in the same commit), in
+[the gotchas](docs/dev/GOTCHAS.md) and on this page. Machines check what they can:
+
+- **The syntax gate** (`bash dev/Test-KitSyntax.sh`) parses every `*.ps1` with Windows PowerShell
+  5.1's own parser, compiles the Python, runs `bash -n`, parses the JSON, and checks the
+  profiles, the unit tests, the Markdown links and the licence headers. A parse error, a
+  failing test or a broken link fails it.
+- **Linters the gate runs when they are installed:** shellcheck, zizmor and actionlint (on
+  `.github/`) and Bandit (on the Python, with `dev/bandit.yaml`). On your PC their findings are
+  shown and do not fail the gate.
+- **The lint workflow** (`.github/workflows/lint.yml`) runs the same checks on every push and
+  pull request, and there a finding fails: shellcheck at warning level and above, zizmor,
+  actionlint and Bandit (any finding). It also runs PSScriptAnalyzer, where an error fails and so
+  does a warning, unless it is one of the reviewed warnings in `dev/pssa-known-warnings.txt`
+  (counted per file and rule, each with its reason). A new warning fails. A few style rules are
+  left out on purpose; the workflow names them.
+- **What no tool checks** is left to review: the rules above that are about judgment, such as
+  the docs, the decisions and what the kit may ask of the user.
+
 ## Security-sensitive paths
 
 Some files decide what runs as administrator or what goes into the image: the answer file, the
@@ -134,7 +168,7 @@ A profile without a real-install report can be merged as *VM-tested only*; its R
 ## Pull requests
 
 - One topic per pull request, based on `main`. Describe what changed and why, and which tests
-  you ran.
+  you ran ([the test policy](#the-test-policy)).
 - Run the syntax gate before you push.
 - Commit messages: a short summary line, then details if needed.
 - Sign your commits off (`git commit -s`): see below.
