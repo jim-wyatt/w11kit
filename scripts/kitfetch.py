@@ -27,10 +27,15 @@ CHUNK = 4 * 1024 * 1024
 
 
 def get(url, data=None, timeout=60):
+    """Opens an https:// URL. Any other scheme (http://, file://, ftp://) is refused before
+    anything is opened: every pinned source is served over HTTPS."""
+    if not url.lower().startswith('https://'):
+        raise ValueError(f'refused: not an https:// URL: {url}')
     headers = dict(UA)
     if data is not None:
         headers['Content-Type'] = 'application/x-www-form-urlencoded'
-    return urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=timeout)
+    # Bandit B310 (any scheme): https only, checked above
+    return urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=timeout)  # nosec B310
 
 
 def retry(what, fn, ok=lambda r: True, attempts=5, errors=(), reason='empty catalog answer'):
@@ -57,7 +62,10 @@ def retry(what, fn, ok=lambda r: True, attempts=5, errors=(), reason='empty cata
 
 def file_sha(path):
     """(sha1, sha256) of a file, lowercase hex."""
-    sha1, sha256 = hashlib.sha1(), hashlib.sha256()
+    # Bandit B324 (weak hash): the Update Catalog names its files by their SHA-1, the
+    # value Get-Updates.py checks; SHA-256 is computed alongside
+    sha1 = hashlib.sha1()  # nosec B324
+    sha256 = hashlib.sha256()
     with open(path, 'rb') as f:
         while chunk := f.read(CHUNK):
             sha1.update(chunk); sha256.update(chunk)
@@ -68,7 +76,10 @@ def download(url, path, check, timeout=300, progress=True):
     """Downloads url to path via path + '.part'. check(sha1, sha256) returns None if
     the file is right, else an error message: the .part file (and any stale file at
     path) is then deleted and the script stops with that message. Returns (sha1, sha256)."""
-    sha1, sha256 = hashlib.sha1(), hashlib.sha256()
+    # Bandit B324 (weak hash): the Update Catalog names its files by their SHA-1, the
+    # value Get-Updates.py checks; SHA-256 is computed alongside
+    sha1 = hashlib.sha1()  # nosec B324
+    sha256 = hashlib.sha256()
     tmp = path + '.part'
     with get(url, timeout=timeout) as r, open(tmp, 'wb') as f:
         total = int(r.headers.get('Content-Length') or 0)

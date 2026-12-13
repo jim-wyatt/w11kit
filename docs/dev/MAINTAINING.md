@@ -89,12 +89,25 @@ old. Both point to `Get-Updates.py --discover --write`.
    Windows 11 STIG release. A new release means a new review
    ([DISA STIG additions](../reference/SECURITY-BASELINE.md#disa-stig-additions)).
 4. **The lint workflow's actions.** `actions/checkout` is pinned by commit hash, with the version
-   in a comment. Dependabot opens a pull request when there is a newer one: check that the hash
-   is the one the action's release tag points at, then merge. PSScriptAnalyzer is pinned by
+   in a comment. Dependabot opens a pull request on the public repository when there is a newer
+   one: check that the hash is the one the action's release tag points at, make the same change
+   in the working repository, and close Dependabot's pull request with a link to it. Don't merge
+   it on GitHub: the public `main` gets release commits only, and the next release's export
+   would undo a change the working repository doesn't have
+   ([DECISIONS](DECISIONS.md#one-public-commit-per-release-through-a-pull-request)). PSScriptAnalyzer is pinned by
    version and SHA-256 in the same workflow, and Dependabot doesn't follow it: for a newer
    version from the [PowerShell Gallery](https://www.powershellgallery.com/packages/PSScriptAnalyzer),
    download its package (`.nupkg`), take its SHA-256, and change `PSSA_VERSION` and
    `PSSA_SHA256` together. New rules can find new warnings; an error fails the lint run.
+   zizmor and Bandit are pinned in `.github/requirements-lint.in`: change the version there,
+   then run the `uv pip compile` command in the header of `.github/requirements-lint.txt`. It
+   writes the new versions and the SHA-256 of every package they need. actionlint is pinned in
+   `.github/workflows/lint.yml`: take the new release's line for
+   `actionlint_<version>_linux_amd64.tar.gz` from its `actionlint_<version>_checksums.txt`, and
+   change `ACTIONLINT_VERSION` and `ACTIONLINT_SHA256` together. atheris is pinned in
+   `.github/requirements-fuzz.txt`, with the SHA-256 of each wheel from its PyPI page. Dependabot
+   follows none of these. A new version can find new problems, and any finding fails the run:
+   run the syntax gate with the new tools installed first.
 5. **The source ISO.** Microsoft's download page, in a browser. A newer build means a new entry
    in `config/source-iso.json`, with the SHA-256 from the page's *Verify your download* list.
 
@@ -276,7 +289,9 @@ breaking.
 **Cutting a release:**
 
 1. The gate passes (`dev/Test-KitSyntax.sh`) and the Hyper-V test ends in `RESULT: PASS` for
-   `legion-t5` and `generic` on the commit ([TESTING.md](TESTING.md)).
+   `legion-t5` and `generic` on the commit ([TESTING.md](TESTING.md)). Keep the build manifest
+   of at least one of these tests: the release's evidence is made from it
+   ([step 6 below](#publishing-a-release)).
 2. `CHANGELOG.md` gets a section `## <version>` with the date, what changed for the user, the
    Windows build and update numbers the pins give, and the breaking changes first.
 3. Update the *Status* table in [TESTING.md](TESTING.md#status) if what is proven changed.
@@ -300,7 +315,7 @@ bash dev/Export-Public.sh --check-only [options]
 | `--ref <git ref>` | The commit to export. Default: `HEAD` |
 | `--allow-dirty` | Run although the worktree has uncommitted changes. They are not exported |
 | `--check-only` | Export into a temporary folder, run the checks, delete the folder |
-| `--final` | For the real publication: a placeholder that is still there is an error |
+| `--final` | For the real publication: a placeholder that is still there is an error, and it refuses to run without gitleaks |
 | `--author-email <address>` | The e-mail address for the commit commands it prints |
 | `--remote-url <url>` | The public repository's address for the commands it prints |
 
@@ -309,7 +324,7 @@ export's exclude list names. It works from the commit, so commit first; with unc
 it refuses, unless you pass `--allow-dirty`. It uses no network, makes no commit and pushes
 nothing. Exit code 0 means every check passed, 1 means violations, 2 means it refused to run.
 
-Then it runs seven checks, `[a]` to `[g]`, and prints one line per violation:
+Then it runs eight checks, `[a]` to `[h]`, and prints one line per violation:
 
 | | The exported tree must have |
 |---|---|
@@ -320,13 +335,40 @@ Then it runs seven checks, `[a]` to `[g]`, and prints one line per violation:
 | e | No file over 1 MB, and no binary, executable, archive or symbolic link |
 | f | A passing syntax gate of its own (`dev/Test-KitSyntax.sh`, run on the exported tree) |
 | g | No commit hash of the working repository in its text: after the squash it would point at nothing |
+| h | No secret that gitleaks finds (`gitleaks dir`, its default rules, secrets redacted). A finding prints the file, the line number and the rule, never the line |
+
+**gitleaks** is needed for check `[h]`. With `--final` the script refuses to run without it;
+without `--final` it prints a warning and skips the check. Install the pinned release (Linux or
+WSL, x64), and check its hash before you unpack it:
+
+```
+v=8.30.1; f=gitleaks_${v}_linux_x64.tar.gz
+curl -fLO https://github.com/gitleaks/gitleaks/releases/download/v$v/$f
+echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $f" | sha256sum -c
+tar -xzf $f gitleaks && sudo install -m 755 gitleaks /usr/local/bin/
+```
+
+The script prints a note when the installed version is not `GITLEAKS_PIN` (in the script). To
+move the pin: take the new release's hash from its `gitleaks_<version>_checksums.txt`, change
+`v` and the hash above and `GITLEAKS_PIN`, and run `--check-only` with the new release.
+`dev/gitleaks.toml` is its configuration: gitleaks' default rules, plus one allowed finding, the
+generic Windows 11 Pro installation key in `scripts/Build-Iso.ps1` (Microsoft publishes it; it
+activates nothing). Allow a false positive there, as narrowly: one rule, one file, the exact
+value, with the reason. A `gitleaks:allow` comment and a `.gitleaksignore` file in the tree
+count for nothing.
 
 It ends with `EXPORT OK: ...` or `EXPORT FAIL: <n> violation(s) ...`. After a failed run the tree
 is left in the target folder to look at: don't publish it, and delete it before the next run.
 
-When it passes, it prints the commands that publish the release, and does not run them.
+When it passes, it prints the commands that publish the release, and does not run them. An
+interim version on the branch `next` is published by `dev/Publish-Next.sh`, which runs the export
+itself ([below](#publishing-an-interim-version)).
 
 ### Publishing a release
+
+Before the export, bring `ROADMAP.md` up to date from the issue milestones: move what this release
+finished out of it, and say where the next items stand. It is the public view of the plan, so
+it says only what is decided, never a date.
 
 Each release is one commit on top of the public `main`, under the neutral name
 `W11Kit contributors`, landed through a pull request
@@ -343,10 +385,11 @@ comes from `TAG` in `dev/Export-Public.sh`: raise it with the CHANGELOG section.
 3. Push the branch and open the pull request on GitHub. Its text is the CHANGELOG section, and it
    closes the open *update pins* issue if there is one. Wait for the lint and CodeQL checks
    (Scorecard runs after the merge).
-   Steps 4 to 6 are one script, run in that clone: `bash <kit>/dev/Land-Release.sh <version>
-   --evidence <file>` (one `--evidence` per evidence file). It checks the commit, lands it, signs
-   and verifies the tag, pushes it and creates the draft release, and asks before each step that
-   can't be undone. Run it again after a stop: steps already done are checked and skipped.
+   Steps 4 to 7 are one script, run in that clone: `bash <kit>/dev/Land-Release.sh <version>
+   --evidence <file>` (one `--evidence` per evidence file, at least one). It checks the commit,
+   lands it, signs and verifies the tag, pushes it, creates the draft release, waits until you
+   have published it and starts Scorecard. It asks before each step that can't be undone. Run it
+   again after a stop: steps already done are checked and skipped.
 4. Land it as a **fast-forward**: `git push origin release/<version>:main`, with the `main`
    ruleset's bypass (the maintainer's, mode *always*). Don't use a merge button: squash or merge
    writes a new commit under the account of whoever presses it, so the reviewed commit and its
@@ -359,17 +402,67 @@ comes from `TAG` in `dev/Export-Public.sh`: raise it with the CHANGELOG section.
    maintainer's account, and the tagger address, the export's `--author-email`, is one of that
    account's verified addresses; its `noreply` address counts); anything else, stop and find out
    why before the release. Only the
-   maintainer can push tags, and the `release tags` ruleset stops anyone from moving or deleting
-   a `v*` tag.
+   maintainer can push tags: the `release tags` ruleset stops anyone else from creating a `v*`
+   tag, and anyone from moving or deleting one.
 6. Create the GitHub release as a **draft** from the tag, with the CHANGELOG section as its notes.
-   Attach the test evidence, one file per profile the release was tested on: `python3
-   dev/Get-ReleaseEvidence.py <results folder of the passed test> --release <version>` writes
-   `evidence-<profile>.md` (the result, the Windows build, the update files, the baselines with
-   their SHA-256, the image checks and the VM test summary). It copies only fields on an
-   allow-list, and refuses a test that did not pass, a test of any commit but the released one,
-   and any output with an account name, the computer name, a path, the commit or a line of the
-   export's deny-list in it. Check the draft, then publish it. Releases are immutable: a
-   published release can't be edited.
+   Attach the test evidence: `python3 dev/Get-ReleaseEvidence.py <results folder of the passed
+   test> --release <version>` writes `evidence-<profile>.md` (the result, the Windows build, the
+   update files, the baselines with their SHA-256, the image checks and the VM test summary). It
+   needs the test's build manifest (next to the tested ISO, or given with `--manifest`), so a
+   release carries one file for each passed test whose manifest was kept, not one for every
+   profile it was tested on. It copies only fields on an allow-list, and refuses a test that did
+   not pass, a test of any commit but the released one, and any output with an account name, the
+   computer name, a path, the commit or a line of the export's deny-list in it. **Every release
+   carries at least one file**: Scorecard's *Signed-Releases* check skips a release that has
+   none. Check the draft, then publish it. Releases are immutable: a published release can't be
+   edited.
+7. Run Scorecard again (`gh workflow run scorecard.yml`), so its *Signed-Releases* check sees the
+   published release now, not at its next weekly run.
+
+### Publishing an interim version
+
+Between releases, each batch merged into the working repository's `main` is published on the
+public branch `next`: one commit, no tag, no signature, never a release
+([DECISIONS](DECISIONS.md#interim-versions-on-the-public-branch-next)). One script does it, in
+the working repository, on the merged commit:
+
+```
+bash dev/Publish-Next.sh "<summary>" --author-email <address> [--ref <commit>] [--remote-url <url>] [--results <folder>]
+```
+
+| Option | Meaning |
+|---|---|
+| `<summary>` | One line for the commit subject `W11Kit next: <summary>`: 3 to 60 characters, letters, digits, spaces and `, . : ; ( ) / + _ -`. It is refused if it matches the export's deny-list or names a commit |
+| `--author-email <address>` | The address release commits use (the export's `--author-email`) |
+| `--ref <commit>` | The commit to export. Default: `HEAD` |
+| `--remote-url <url>` | The public repository. Default: its GitHub address |
+| `--results <folder>` | The CI results folder, one subfolder per run. Default: `/mnt/c/W11Kit/work/ci` |
+
+It does these steps, and stops at the first that fails:
+
+0. Finds the VM test of the commit in the results folder: each run's `RESULT` names its commit
+   and ends in `RESULT: PASS`, and its `W11Kit-Validation.json` names the profile. A passed run of
+   an earlier commit counts only when nothing the image is built from (`config`, `payload`,
+   `profiles`, `scripts`, the launchers) has changed since. The commit message says what it
+   found, in one line: `VM test: passed for this version (profiles: ...)`, `passed for an
+   earlier version with the same image inputs`, or `no passed run`. It is read from the runs'
+   own records, never typed in.
+
+1. Runs the export with `--final` into a temporary folder: the same eight checks as a release.
+   Anything but `EXPORT OK` stops it, and prints the violations.
+2. Clones the public repository afresh into a temporary folder.
+3. Makes one commit with the exported tree, under `W11Kit contributors`, in UTC, unsigned. Its
+   parent is `next`. If a release has landed on `main` since, the release commit is its second
+   parent. If there is no `next` yet, its parent is `main`. It shows the commit, the files
+   changed since the previous `next`, and the size of the change since the release.
+4. Asks, then pushes the commit to `next`, always as a fast-forward, and checks that `next` is
+   that commit.
+
+Run it again after a stop: when `next` already holds this export, it says so and does nothing.
+It never changes `main` and makes no tag. A release is still made from the working repository
+([above](#publishing-a-release)), never from `next`. On GitHub, the `next` ruleset lets only the
+maintainer push to `next`, and stops anyone from force-pushing or deleting it; the lint workflow
+runs on every push.
 
 ### The release keys
 

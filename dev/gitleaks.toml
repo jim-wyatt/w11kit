@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
+# The gitleaks configuration of dev/Export-Public.sh, check h: gitleaks' own default rules, and
+# one allowed finding.
+[extend]
+useDefault = true
+
+# The generic Windows 11 Pro installation key in scripts/Build-Iso.ps1 is not a secret:
+# Microsoft publishes it, it selects the edition during Setup, and it activates nothing.
+# Allowed for the generic-api-key rule only, in that file only, and for that exact key only.
+[[allowlists]]
+description = "the generic Windows 11 Pro installation key (public; not a secret)"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^scripts/Build-Iso\.ps1$''']
+regexes = ['''^VK7JG-NPHTM-C97JM-9MPGT-3V66T$''']

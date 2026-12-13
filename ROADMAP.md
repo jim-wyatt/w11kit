@@ -3,6 +3,25 @@
 What comes next, roughly in order. Nothing here has a date: the project is maintained in spare
 time ([Support](README.md#support)). Issues on the project page track each item.
 
+## Direction
+
+W11Kit is being generalized into a kit anyone with a supported PC can use, built to professional
+standards and written for people who are not professionals. The aim is a Windows 11 that a
+careful skeptic can trust, shown with evidence rather than claimed. This work starts once the
+items under *Next* give it a tested baseline. What it covers, and what exists today:
+[Where this is going](README.md#where-this-is-going).
+
+- **Windows 10 22H2 as a build PC**, as well as Windows 11, both tested.
+- **Compliance mappings** to Microsoft's security baseline, the CIS benchmark, the DISA STIG and
+  NIST SP 800-53 / CSF, generated from the checks the kit runs.
+- **Evidence with every release**: a signed pack (VM-test results, validator report, mappings,
+  manifest), a plain-language summary, a network capture of a fresh install, and a way to rerun
+  the check yourself.
+- **Answers to the common objections** to Windows 11, each with its evidence.
+- **Supply chain**: build provenance (SLSA), and the OpenSSF Scorecard and Best Practices work.
+
+What stays: Windows 11 Pro only, supported hardware only, your own licence, the guided console.
+
 ## Next
 
 - **The last checks on real hardware**, at the reference PC's next reinstall: turning BitLocker

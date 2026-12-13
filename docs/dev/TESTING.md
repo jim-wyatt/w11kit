@@ -243,6 +243,10 @@ It checks:
   the kit runs on 5.1, and PowerShell 7 accepts syntax that 5.1 does not);
 - every `*.py` with `python3 -m py_compile`;
 - every `*.sh` with `bash -n`, and with shellcheck if it is installed (shown, not fatal);
+- the workflows with [zizmor](https://docs.zizmor.sh/) and
+  [actionlint](https://github.com/rhysd/actionlint), and the Python with
+  [Bandit](https://bandit.readthedocs.io/) (`dev/bandit.yaml`), each only if it is installed.
+  Here their findings are shown, not fatal; in the lint workflow they fail the run;
 - every JSON file under `config/` parses (the baseline pins in `config/baselines/` too);
 - every `profiles/*/profile.json` against the profile rules (`dev/Test-Profiles.py`);
 - the unit tests of the Python logic (`dev/Test-Units.py`, standard library only): the
@@ -257,7 +261,7 @@ It checks:
 - every relative link and `#anchor` in the Markdown files resolves (`dev/Test-DocLinks.py`).
 
 It ends with one line, for example
-`SYNTAX OK: 20 PowerShell, 7 Python, 2 shell, 12 JSON files, 2 profiles, 933 doc links: 0 error(s), 0 shellcheck warning(s)`,
+`SYNTAX OK: 20 PowerShell, 7 Python, 2 shell, 12 JSON files, 2 profiles, 933 doc links: 0 error(s), 0 linter warning(s)`,
 or `SYNTAX FAIL: ...`. A page must not link to a file that is not published: the gate fails on
 that too.
 
@@ -280,7 +284,15 @@ same checks on every push and pull request, on GitHub's own runners:
   with `ConvertFrom-Json` (what the kit reads them with), and `config/autounattend.xml` is
   well-formed;
 - a Linux job: Python, `bash -n`, shellcheck (there a warning fails the run), the profile check,
-  the Markdown link check and the gate itself.
+  the Markdown link check and the gate itself. Three linters run there too, and any finding
+  fails the run:
+  - **zizmor** checks the workflows and the Dependabot settings for security mistakes, such as
+    a token with too many rights or an unpinned action;
+  - **actionlint** checks the workflows' syntax and runs shellcheck on their scripts;
+  - **Bandit** checks the Python in `scripts/` and `dev/` for security mistakes. The checks it
+    skips, and why, are in `dev/bandit.yaml`.
+
+  They are pinned by hash ([DEPENDENCIES](DEPENDENCIES.md#the-repositorys-own-checks)).
 
 It builds nothing, starts no VM and downloads nothing from Microsoft. A build and a VM test need
 an elevated Windows PC with Hyper-V: [CI](CI.md). A new push cancels the run it makes outdated.
@@ -289,6 +301,34 @@ an elevated Windows PC with Hyper-V: [CI](CI.md). A new push cancels the run it 
 rates the repository's security practices every week and on every push to `main`: pinned actions,
 token permissions, branch protection, signed releases and more. Its findings appear in the
 repository's code scanning, and its score in the README's badge. It changes nothing.
+
+### Fuzzing the Python parsers
+
+The parsers that read outside input are fuzzed with Atheris (coverage-guided, libFuzzer). There
+is one harness per parser in `dev/fuzz`:
+
+| Harness | Parser | Checks |
+|---|---|---|
+| `fuzz_registry_pol.py` | Registry.pol reader and writer (`scripts/Import-Baseline.py`) | the records re-encode to the same bytes, also after the JSON the build stages |
+| `fuzz_security_template.py` | GptTmpl.inf reader and merge | the merged template reads back to itself; one entry per setting |
+| `fuzz_audit_csv.py` | audit CSV merge | the header and 7 fields per row; one row per subcategory; stable |
+| `fuzz_update_catalog.py` | Update Catalog answers (`scripts/Get-Updates.py`) | one entry per pick, one month, never a lower LCU build; no network |
+
+A parser may refuse a bad file only with its own message; any other exception, or a failed
+check, is a finding. The seeds are written in the harnesses: no Microsoft file is in the
+repository. The fuzz workflow ([.github/workflows/fuzz.yml](../../.github/workflows/fuzz.yml))
+runs each harness for 60 seconds on a pull request and for 10 minutes once a week.
+
+To run one locally, install atheris (`pip install --require-hashes -r
+.github/requirements-fuzz.txt`), then:
+
+```
+python3 dev/fuzz/fuzz_registry_pol.py --seeds-only
+python3 dev/fuzz/fuzz_registry_pol.py /tmp/corpus -max_total_time=60
+```
+
+A crash leaves a `crash-<hash>` file in the current folder. Run the harness with that file as its
+only argument to reproduce it.
 
 ## Reporting a test run
 

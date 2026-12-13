@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
+# Bandit's settings for the kit's Python (scripts/, dev/): the lint workflow's linux job and
+# dev/Test-KitSyntax.sh run "bandit -c dev/bandit.yaml -r scripts dev". Any finding fails.
+#
+# Skipped for every file:
+#   B404  "import subprocess": the import is no finding; each call is judged on its own.
+#   B603  a subprocess call without a shell: the safe form (an argument list, no shell).
+#         A call with shell=True is B602, which stays on.
+# Skipped on one line, with "# nosec <id>" and a comment on why:
+#   B310  scripts/kitfetch.py's urlopen: kitfetch refuses any URL that is not https://.
+#   B324  scripts/kitfetch.py's SHA-1: the Update Catalog names its files by their SHA-1.
+#   B607  the git calls in dev/: a maintainer's PC or the CI runner, git from PATH.
+skips:
+  - B404
+  - B603

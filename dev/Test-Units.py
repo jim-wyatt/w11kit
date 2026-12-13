@@ -9,6 +9,7 @@ Import-Baseline.py: the Registry.pol reader and writer (byte-identical round tri
 delete markers, odd data kept as hex), the security-template merge (later wins per entry,
 section names without regard to case) and the audit CSV merge (later wins per subcategory).
 Get-Updates.py: the catalog result parsing and the choice of the newest month.
+kitfetch.py: a URL that is not https:// is refused before anything is opened.
 dev/Get-ReleaseEvidence.py: only a passed test of the released commit, and nothing private in
 the output.
 
@@ -37,6 +38,7 @@ def load(name, folder='scripts'):
 ib = load('Import-Baseline.py')
 gu = load('Get-Updates.py')
 ev = load('Get-ReleaseEvidence.py', 'dev')
+import kitfetch  # noqa: E402  (scripts/ is on the path once Get-Updates.py is loaded)
 
 
 def u16(s):
@@ -96,8 +98,9 @@ class RegistryPol(unittest.TestCase):
 
     def test_bad_files_are_refused(self):
         good = pol(self.RAW[:1])
-        for bad in (b'XReg\x01\x00\x00\x00', good[:-2], good[:20], good + u16('[')):
-            with self.assertRaises((SystemExit, struct.error, IndexError), msg=repr(bad[:12])):
+        for bad in (b'XReg\x01\x00\x00\x00', good[:-2], good[:20], good + u16('['),
+                    b'PReg\x01\x00\x00\x00[\x00\x00\xdc\x00\x00'):   # a lone surrogate in a key
+            with self.assertRaises(SystemExit, msg=repr(bad[:12])):
                 ib.parse_pol(bad, 'test')
 
 
@@ -126,6 +129,9 @@ class SecurityTemplate(unittest.TestCase):
     def test_wrong_encoding_is_refused(self):
         with self.assertRaises(SystemExit):
             ib.read_inf(b'[System Access]\r\n', 'ansi')
+        for bad in (b'\xff\xfe\x00\xdc', b'\xff\xfe[\x00a\x00]\x00\n'):   # a lone surrogate; odd length
+            with self.assertRaises(SystemExit):
+                ib.read_inf(bad, 'not UTF-16')
         with self.assertRaises(SystemExit):
             ib.read_inf(self.inf('Orphan = 1\n'), 'no section')
 
@@ -193,6 +199,14 @@ class UpdateCatalog(unittest.TestCase):
         self.assertEqual(gu.build_key(None), (0,))
 
 
+class HttpsOnly(unittest.TestCase):
+    def test_other_schemes_are_refused(self):
+        for url in ('http://example.invalid/a.msu', 'file:///etc/passwd', 'ftp://example.invalid/a',
+                    'HTTP://example.invalid/a', 'example.invalid/a'):
+            with self.assertRaises(ValueError, msg=url):
+                kitfetch.get(url)
+
+
 class ReleaseEvidence(unittest.TestCase):
     MANIFEST = {
         'profile': 'test-pc', 'profileName': 'Test PC', 'builtVersion': '10.0.26300.1',
@@ -240,6 +254,16 @@ class ReleaseEvidence(unittest.TestCase):
         self.assertEqual(ev.check_commit(m, '0123abcdef0123abcdef0123abcdef0123abcdef'), '')
         self.assertTrue(ev.check_commit(m, '9999999999'))
         self.assertTrue(ev.check_commit(dict(self.MANIFEST), '0123abc'))   # no commit named
+
+    def test_manifest_found_with_the_results(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            result = 'started x\nbuilt C:\\W11Kit\\work\\Win11Pro-Test.iso\nRESULT: PASS\n'
+            self.assertIsNone(ev.find_manifest(d, result))        # the ISO is gone, nothing kept
+            kept = os.path.join(d, 'Win11Pro-Test.iso.manifest.json')
+            open(kept, 'w').close()
+            self.assertEqual(ev.find_manifest(d, result), kept)
+            self.assertIsNone(ev.find_manifest(d, 'started x\nRESULT: PASS\n'))   # no ISO named
 
     def test_deny_list_rules(self):
         import tempfile

@@ -66,6 +66,8 @@ jobs:
             gh issue comment "$num" --repo "$REPO" --body-file comment.md
             exit 0
           fi
+          # The backticks are Markdown for the issue, not command substitution
+          # shellcheck disable=SC2016
           {
             echo 'The weekly check found newer Windows updates than the pins in `config/updates.json`:'
             echo

@@ -40,13 +40,15 @@ EXTERNAL = re.compile(r'^[a-z][a-z0-9+.-]*:', re.I)   # https:, mailto:, ...
 
 def markdown_files(root):
     """Tracked + new files in a git checkout whose top folder is `root`; else a walk."""
-    try:
-        top = subprocess.run(['git', '-C', str(root), 'rev-parse', '--show-toplevel'],
-                             capture_output=True, text=True, check=True).stdout.strip()
-        if Path(top).resolve() == root:
-            out = subprocess.run(['git', '-C', str(root), 'ls-files', '-z', '--cached', '--others',
+    here = str(root)
+    try:   # Bandit B607 (git from PATH): a maintainer's PC or the CI runner
+        top = subprocess.run(['git', '-C', here, 'rev-parse', '--show-toplevel'],  # nosec B607
+                             capture_output=True, text=True, check=True)
+        if Path(top.stdout.strip()).resolve() == root:
+            out = subprocess.run(['git', '-C', here, 'ls-files', '-z', '--cached', '--others',  # nosec B607
                                   '--exclude-standard', '--', '*.md'],
-                                 capture_output=True, check=True).stdout.decode('utf-8')
+                                 capture_output=True, check=True)
+            out = out.stdout.decode('utf-8')
             return sorted(root / f for f in out.split('\0') if f and (root / f).is_file())
     except (OSError, subprocess.CalledProcessError):
         pass

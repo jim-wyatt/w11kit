@@ -16,7 +16,7 @@ checked* when you do.
 | Input | Pinned version | Verified by | Pinned in | Last checked |
 |---|---|---|---|---|
 | Windows 11 source ISO (multi-edition, x64, en-US) | Build 26300.9457, `Windows11_Client_x64_en-us_26300_9457.iso`, SHA-256 `BD4307DF…5EA650` | SHA-256, compared with the *Verify your download* list on Microsoft's page | `config/source-iso.json` | 2026-10-09 |
-| Cumulative update (LCU) | The KB number and build in `config/updates.json` (`updates.lcu`, `lcuBuild`) | The SHA-1 in each Update Catalog file name, on download and again before the build applies the file | `config/updates.json` | `pinned` in that file |
+| Cumulative update (LCU) | The KB number and build in `config/updates.json` (`updates.lcu`, `lcuBuild`) | The SHA-1 in each Update Catalog file name, on download and again before the build applies the file; then Microsoft's Authenticode signature | `config/updates.json` | `pinned` in that file |
 | .NET Framework cumulative update | `updates.dotnet` in `config/updates.json` | As the LCU | `config/updates.json` | `pinned` in that file |
 | Safe OS Dynamic Update (for WinRE) | `updates.safeos` in `config/updates.json` | As the LCU | `config/updates.json` | `pinned` in that file |
 | Setup Dynamic Update (for the media) | `updates.setup` in `config/updates.json` | As the LCU | `config/updates.json` | `pinned` in that file |
@@ -70,10 +70,16 @@ selected DISA STIG settings; the image is not STIG-compliant
 
 | Input | Pinned version | Verified by | Pinned in | Last checked |
 |---|---|---|---|---|
-| `actions/checkout` (the lint, stale-pins and Scorecard workflows) | v7.0.1, by its full commit hash | The commit hash; Dependabot proposes newer ones (`.github/dependabot.yml`) | `.github/workflows/*.yml` | 2026-10-13 |
+| `actions/checkout` (the lint, stale-pins and Scorecard workflows) | v7.0.1, by its full commit hash | The commit hash; Dependabot proposes newer ones, once a release is a week old (`.github/dependabot.yml`) | `.github/workflows/*.yml` | 2026-10-13 |
 | `ossf/scorecard-action` (the Scorecard workflow) | v2.6.0, by its full commit hash | The commit hash; Dependabot proposes newer ones | `.github/workflows/scorecard.yml` | 2026-12-12 |
 | `github/codeql-action/upload-sarif` (the Scorecard workflow) | v4.39.6, by its full commit hash | The commit hash; Dependabot proposes newer ones | `.github/workflows/scorecard.yml` | 2026-12-12 |
 | PSScriptAnalyzer (the lint workflow's Windows job), from the PowerShell Gallery | 1.25.0 | The package's SHA-256, then a valid Microsoft Corporation signature on the module's files; Dependabot doesn't follow it | `.github/workflows/lint.yml` (`PSSA_VERSION`, `PSSA_SHA256`) | 2026-12-12 |
+| zizmor (the lint workflow's Linux job), from PyPI | 1.33.1 | The SHA-256 of every file pip may install; Dependabot doesn't follow it | `.github/requirements-lint.in` (the version), `.github/requirements-lint.txt` (the hashes) | 2026-12-12 |
+| Bandit and the packages it needs (the lint workflow's Linux job), from PyPI | 1.9.4; the others as listed in `.github/requirements-lint.txt` | The SHA-256 of every file pip may install (`pip install --require-hashes`); Dependabot doesn't follow them | `.github/requirements-lint.in` (Bandit's version), `.github/requirements-lint.txt` (every version and hash) | 2026-12-12 |
+| actionlint (the lint workflow's Linux job), from its GitHub release | 1.7.12, `actionlint_1.7.12_linux_amd64.tar.gz` | The archive's SHA-256; Dependabot doesn't follow it | `.github/workflows/lint.yml` (`ACTIONLINT_VERSION`, `ACTIONLINT_SHA256`) | 2026-12-12 |
+| `actions/setup-python` (the fuzz workflow) | v7.1.0, by its full commit hash | The commit hash; Dependabot proposes newer ones | `.github/workflows/fuzz.yml` | 2026-12-12 |
+| atheris (the fuzz workflow), from PyPI | 3.1.0 | The SHA-256 of its wheels for CPython 3.12, 3.13 and 3.14 (`pip install --require-hashes --no-deps`); it needs no other package; Dependabot doesn't follow it | `.github/requirements-fuzz.txt` | 2026-12-12 |
+| gitleaks (the public export's secret check, on the maintainer's PC only) | 8.30.1, `gitleaks_8.30.1_linux_x64.tar.gz` | The archive's SHA-256, `551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb`, checked by hand at install | `GITLEAKS_PIN` in `dev/Export-Public.sh` ([MAINTAINING](MAINTAINING.md#the-public-export)) | 2026-12-12 |
 
 ## Not pinned
 

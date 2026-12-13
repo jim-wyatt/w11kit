@@ -5,6 +5,7 @@
 # paths, and checks that nothing private is left in it. Runs in WSL or Linux. No network,
 # changes nothing in this repository, creates no commit and pushes nothing: when the checks
 # pass, it prints the commands that publish the release as one commit, through a pull request.
+# An interim version goes to the public branch next instead: dev/Publish-Next.sh runs this export.
 #
 #   dev/Export-Public.sh <target-dir> [options]
 #   dev/Export-Public.sh --check-only [options]
@@ -13,7 +14,8 @@
 #   --ref <git ref>       the commit to export (default: HEAD)
 #   --allow-dirty         run although the worktree has uncommitted changes (they are NOT exported)
 #   --check-only          export into a temporary folder, run the checks, delete the folder
-#   --final               for the real publication: a placeholder that is still there is an error
+#   --final               for the real publication: a placeholder that is still there is an error,
+#                         and a missing gitleaks refuses the run (check h)
 #   --author-email <a>    the e-mail address for the printed commit commands
 #                         (for example 12345678+name@users.noreply.github.com)
 #   --remote-url <url>    the public repository's address for the printed commands
@@ -34,6 +36,9 @@
 #   e  no file over 1 MB, no binary, executable or archive file, no symbolic link
 #   f  the exported tree passes its own dev/Test-KitSyntax.sh
 #   g  no commit hash of this repository in the text (after the squash it points at nothing)
+#   h  no secret: gitleaks finds nothing (`gitleaks dir`, its default rules and the one allowed
+#      finding in dev/gitleaks.toml; secrets redacted; printed as  file:line: <rule>, never the
+#      line). Without gitleaks on PATH: a warning, and --final refuses to run
 #
 # Exit code: 0 = all checks passed, 1 = violations, 2 = refused (usage, target, dirty worktree).
 set -euo pipefail
@@ -51,9 +56,11 @@ BINARY_OK=()
 TOP_HIDDEN_OK=(.github .gitattributes .gitignore)
 MAX_BYTES=1048576
 AUTHOR_NAME='W11Kit contributors'
-TAG='v0.1.1-beta'
+TAG='v0.1.2-beta'
+# The gitleaks release this script is checked with (docs/dev/MAINTAINING.md, "The public export")
+GITLEAKS_PIN='8.30.1'
 
-usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; }
 refuse() { echo "Export-Public: $*" >&2; exit 2; }
 
 target='' ref=HEAD allow_dirty=0 check_only=0 final=0 author_email='' remote_url=''
@@ -83,6 +90,9 @@ fi
 for tool in git tar python3 file find grep sed awk iconv realpath du; do
     command -v "$tool" >/dev/null || refuse "'$tool' is not installed"
 done
+if (( final )) && ! command -v gitleaks >/dev/null; then
+    refuse "'gitleaks' is not installed: --final needs it for check h (docs/dev/MAINTAINING.md, \"The public export\")"
+fi
 
 REPO=$(git -C "$(dirname "$0")" rev-parse --show-toplevel 2>/dev/null) || refuse 'this script must run from a git checkout of the kit'
 REPO=$(realpath "$REPO")
@@ -156,7 +166,7 @@ done
 
 # --- Checks -------------------------------------------------------------------------
 total=0
-declare -A count=([a]=0 [b]=0 [c]=0 [d]=0 [e]=0 [f]=0 [g]=0)
+declare -A count=([a]=0 [b]=0 [c]=0 [d]=0 [e]=0 [f]=0 [g]=0 [h]=0)
 check=''
 begin() { check=$1; echo; echo "[$1] $2"; }
 violation() { echo "  $*"; count[$check]=$(( count[$check] + 1 )); total=$((total + 1)); }
@@ -334,10 +344,51 @@ if (( ${#CANDIDATES[@]} )); then
 fi
 passed "${#CANDIDATES[@]} hexadecimal word(s) looked up, none is a commit"
 
+begin h 'No secret (gitleaks, with dev/gitleaks.toml): file:line: <rule>'
+if ! command -v gitleaks >/dev/null; then
+    echo "  WARNING: gitleaks is not installed: this run did NOT look for secrets (--final refuses to run without it)."
+else
+    gl_version=$(gitleaks version 2>/dev/null || true)
+    [[ $gl_version == "$GITLEAKS_PIN" ]] ||
+        echo "  Note: gitleaks ${gl_version:-of unknown version} is not the release this script is checked with ($GITLEAKS_PIN)."
+    gl_config=$TREE/dev/gitleaks.toml
+    [[ -f $gl_config ]] || gl_config=$REPO/dev/gitleaks.toml
+    [[ -f $gl_config ]] || refuse 'dev/gitleaks.toml is missing (in the export and in the worktree)'
+    cp -- "$gl_config" "$WORK/gitleaks.toml"
+    # gitleaks also reads a .gitleaksignore at the top of the folder it scans: the tree must not
+    # carry one (check a refuses any other hidden top-level entry too)
+    [[ ! -e $TREE/.gitleaksignore ]] || violation '.gitleaksignore: a gitleaks ignore file in the export'
+    mkdir "$WORK/gl-ignore"
+    for root in "$TREE" "$U16"; do   # the UTF-16 files are scanned in their UTF-8 copy
+        rc=0
+        # -c: only this configuration, never one in the tree; -i: an empty folder, no ignore file
+        # from here; --ignore-gitleaks-allow: a "gitleaks:allow" comment in the tree counts for
+        # nothing; --redact: no secret in its report
+        ( cd "$root" && gitleaks dir . -c "$WORK/gitleaks.toml" -i "$WORK/gl-ignore" \
+              --ignore-gitleaks-allow --redact --no-banner --no-color --log-level error \
+              --exit-code 0 -f json -r "$WORK/gitleaks.json" ) >/dev/null 2>"$WORK/gitleaks.err" || rc=$?
+        if (( rc )); then
+            violation "gitleaks failed (exit code $rc): $(sed 's/\x1b\[[0-9;]*m//g' "$WORK/gitleaks.err" | head -c 300 | tr '\n' ' ')"
+            break
+        fi
+        # Its report: file, line and rule of each finding, never the line or the secret
+        if ! out=$(python3 -I -c '
+import json, sys
+for f in json.load(open(sys.argv[1], encoding="utf-8")):
+    print("%s:%s: <%s>" % (f["File"], f["StartLine"], f["RuleID"]))' "$WORK/gitleaks.json" 2>/dev/null); then
+            violation 'gitleaks wrote no readable report'
+            break
+        fi
+        while IFS= read -r l; do [[ -n $l ]] && violation "$l"; done <<<"$out"
+        rm -f -- "$WORK/gitleaks.json"
+    done
+    passed "gitleaks $gl_version, no finding"
+fi
+
 # --- Result -------------------------------------------------------------------------
 echo
 per_check=''
-for k in a b c d e f g; do per_check+="$k: ${count[$k]}, "; done
+for k in a b c d e f g h; do per_check+="$k: ${count[$k]}, "; done
 if (( total )); then
     echo "EXPORT FAIL: $total violation(s) in commit ${commit:0:12} (${per_check%, })"
     if (( ! check_only )); then
@@ -398,6 +449,7 @@ for the key's passphrase), its check, and the push:
   git -c gpg.ssh.allowedSignersFile=config/release-signers verify-tag $TAG
   git push origin $TAG
 
-Last, the GitHub release: a draft from the tag with the CHANGELOG section as its notes, published
-when it is checked (releases are immutable).
+Last, the GitHub release: a draft from the tag with the CHANGELOG section as its notes and the
+test evidence attached, published when it is checked (releases are immutable); then run the
+Scorecard workflow again (gh workflow run scorecard.yml).
 EOF

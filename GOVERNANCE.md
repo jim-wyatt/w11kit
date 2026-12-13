@@ -24,13 +24,24 @@ published: anyone can read them, and repeat them on their own PC.
 - **Every change to what the image contains** is proven by a build and the hands-off Hyper-V VM
   test before it is released, graded against a fixed list of expected results
   ([TESTING](docs/dev/TESTING.md)). From 0.1.1-beta each release carries that evidence as an
-  asset. The test runs on the maintainer's PC: the evidence is what it printed, not a third
-  party's word.
-- **Every release** is one pull request with the whole diff, a signed tag that GitHub shows as
-  *Verified*, and an immutable release ([SECURITY.md](SECURITY.md#verifying-a-release)). The
-  kit's updater installs only a release signed by a key it already trusts, and never an older one.
+  asset, for at least one tested profile. The test runs on the maintainer's PC: the evidence is
+  what it printed, not a third party's word.
+- **Every release** is one pull request with the whole diff and a signed tag that GitHub shows
+  as *Verified* ([SECURITY.md](SECURITY.md#verifying-a-release)). From 0.1.1-beta the release is
+  also immutable: once published, it can't be edited. The kit's updater installs only a release
+  signed by a key it already trusts, and never an older one.
+- **Between releases**, each batch of changes is published on the branch `next`, after the same
+  export checks as a release, so anyone can review it before it is released
+  ([CONTRIBUTING](CONTRIBUTING.md#the-branch-next)).
 - The security settings and every override are documented with their reason
   ([SECURITY-BASELINE](docs/reference/SECURITY-BASELINE.md)), so anyone can check them.
+
+Two OpenSSF Scorecard checks can't pass with one maintainer, and are expected to stay low.
+*Code-Review* wants a second person to approve each change, and there is none. *Contributors*
+looks for recent commits by people from several organizations, and the public history has one
+commit per release, and one per batch on `next`, all under the neutral name
+`W11Kit contributors`. The automatic checks, the VM test evidence and the signed release above
+stand in for them.
 
 ## If the maintainer is gone
 

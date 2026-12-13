@@ -69,7 +69,7 @@ handles passwords and folders in
 |---|---|
 | **Generated passwords** | Each build makes the two accounts' one-time passwords with the operating system's cryptographic random generator: 20 letters and digits, about 114 bits. They are written only to `C:\W11Kit\work\accounts.txt`, which only administrators and Windows itself can read (or only encrypted to your certificate, with `-EncryptAccountsTo`). They are never shown in the console, the build log or the VM test's results |
 | **Build folders locked** | The kit folder and its work folder can be changed by administrators and Windows itself only; other users can read them. A standard account can't simply change the scripts that run as administrator or what goes into the image. This narrows one path; it doesn't rule out compromise |
-| **Inputs checked** | The Windows ISO, Microsoft's baseline files and the build-tool installers are checked against SHA-256 hashes pinned in `config/`; the installers also against their signer. Each update file is checked against the SHA-1 hash that Microsoft's Update Catalog puts in its file name (the kit pins update numbers, not update hashes). Drivers are checked against the list the harvest wrote |
+| **Inputs checked** | The Windows ISO, Microsoft's baseline files and the build-tool installers are checked against SHA-256 hashes pinned in `config/`; the installers also against their signer. Each update file is checked, right before it is applied, against the SHA-1 hash that Microsoft's Update Catalog puts in its file name and against Microsoft's Authenticode signature, which uses SHA-256 (the kit pins update numbers, not update hashes). Drivers are checked against the list the harvest wrote |
 | **One-time passwords in the ISO** | Any unattended install needs the passwords in its answer file. In the ISO they are **only obfuscated (base64), not encrypted**: anyone with the ISO or the stick can read them. That is why both accounts must choose a new password at the first sign-in, and why Setup's cached answer files are deleted from the installed PC (the validator FAILs if they remain) |
 | **Keep the ISO private** | Treat the ISO and the stick like the passwords on them: don't share them, and wipe the stick when you no longer need it. The ISO also carries Windows, your PC's drivers and other publishers' installers, which aren't yours to pass on |
 | **The VM test's copy** | The copy of the ISO that the Hyper-V test makes erases a disk without asking. It switches itself off on anything that is not a Hyper-V virtual machine, and the kit deletes it when the test ends |
@@ -98,12 +98,12 @@ maintainer's PC, signs only if the first is lost (`w11kit-release-backup`, finge
 [config/release-signers](config/release-signers). Check a clone of a release, in a Command Prompt:
 
 ```
-git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.1-beta
+git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.2-beta
 ```
 
 It prints `Good "git" signature for w11kit-release` (or `w11kit-release-backup`) and the key's
 fingerprint. Compare that with the fingerprints above, as shown on the project's page. Then check that the release was signed
-under its own name: `git -C C:\W11Kit cat-file tag v0.1.1-beta` shows a line `tag v0.1.1-beta`
+under its own name: `git -C C:\W11Kit cat-file tag v0.1.2-beta` shows a line `tag v0.1.2-beta`
 (an old release published again under a newer name shows its old name there).
 
 **Releases before 0.1.1-beta** were signed with an earlier key, replaced in 0.1.1-beta and
@@ -141,6 +141,9 @@ release signed by any other key, or not signed, is refused, and the kit stays as
 release published again under a newer name is refused (the signature covers the tag's own name),
 and so is a release that does not contain the kit's current version. `dev/Test-KitUpdate.ps1`
 tries each of these against real signed tags, at every commit.
+
+The branch `next` is not a release: its commits are not signed, and the kit's update never
+installs one ([CONTRIBUTING](CONTRIBUTING.md#the-branch-next)).
 
 What this proves: the release was signed by a key in that list. It doesn't prove the list itself
 is the project's: that is what comparing the fingerprint, once, when you first download the kit,

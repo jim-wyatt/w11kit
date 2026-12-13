@@ -3,6 +3,49 @@
 Notable changes to W11Kit, newest first. What the kit is and how to use it:
 [README.md](README.md).
 
+## 0.1.2-beta: stricter checks, interim versions in the open (2026-12-12)
+
+Nothing in this release changes how you build: update the kit and build as before.
+
+**Windows build:** unchanged, 26300.10253 (the pins in `config/updates.json`). Tested with a
+build and the Hyper-V VM test (`RESULT: PASS`) for the `legion-t5` and `generic` profiles.
+
+- **Update files must carry Microsoft's signature.** Right before it is applied, each update
+  file is checked against the SHA-1 in its Update Catalog name, as before, and now also against
+  its Authenticode signature (SHA-256), which must be valid and Microsoft's
+  ([SECURITY.md](SECURITY.md#what-the-kit-is-designed-to-do-and-what-it-doesnt)).
+- **A damaged baseline file gets a message, not a traceback.** A Registry.pol, security template
+  or audit CSV that is cut short or not valid text now stops the import with a message naming
+  the file. Fuzzing found these cases.
+- **Downloads are HTTPS only.** The kit's downloader refuses any other address.
+- **Interim versions on the branch `next`.** Between releases, each batch of changes is published
+  on the public branch `next`, after the same checks as a release, so it can be reviewed before
+  it is released. `next` is not a release: it is not signed, and the kit's update never installs
+  it. Pull requests are still based on `main` ([CONTRIBUTING](CONTRIBUTING.md#the-branch-next)).
+- **More checks on every change.** The lint workflow also runs zizmor and actionlint on the
+  workflows and Bandit on the Python, each pinned by hash; any finding fails it. A new fuzz
+  workflow runs Atheris on the parsers that read outside input: the Registry.pol reader, the
+  security template and audit merges, and the Update Catalog parsing
+  ([TESTING](docs/dev/TESTING.md#fuzzing-the-python-parsers)). Dependabot waits until a
+  release is a week old before it proposes it.
+- **A safer path to a release.** The public export also runs gitleaks, and a final export
+  refuses to run without it. `dev/Land-Release.sh` lands a reviewed release, signs its tag and
+  drafts the release with its test evidence, which it now requires; after publishing it re-runs
+  the Scorecard check. A test cycle keeps its build manifest, so each tested profile can have
+  its evidence.
+- **The repository's rules are stricter.** A pull request to `main` needs an approval, also after
+  its last push, and only the maintainer can create a release tag.
+- **Where the project is going.** The README and ROADMAP describe the direction: building from
+  Windows 10 as well, published compliance mappings, and evidence with every release. They say
+  what exists today and what is planned ([README](README.md#where-this-is-going)).
+- **How a contribution reaches a release, spelled out.** A contributed change is read in full
+  before it goes anywhere near the build PC; Dependabot's pull requests are applied in the
+  working repository, not merged on GitHub. Each commit on `next` says whether it passed the VM
+  test, from the test runs' own records ([CONTRIBUTING](CONTRIBUTING.md#the-branch-next)).
+- **The project's practices, rated.** The README shows the OpenSSF Best Practices badge.
+  GOVERNANCE.md says which Scorecard checks a project with one maintainer can't meet, and why,
+  and that releases are immutable from 0.1.1-beta on.
+
 ## 0.1.1-beta: December updates and polish (2026-12-12)
 
 Nothing in this release changes how you build. One step by hand: a kit from 0.1.0-beta can't

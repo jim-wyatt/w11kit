@@ -54,6 +54,7 @@ in the reference pages ([CONFIGURATION](../reference/CONFIGURATION.md),
 - [Hyper-V is the one VM test](#hyper-v-is-the-one-vm-test)
 - [A release is proven by the VM test](#a-release-is-proven-by-the-vm-test)
 - [One public commit per release, through a pull request](#one-public-commit-per-release-through-a-pull-request)
+- [Interim versions on the public branch next](#interim-versions-on-the-public-branch-next)
 
 **Outside the kit's job**
 
@@ -413,8 +414,8 @@ ISO.
 **Decision.** Before a build, the kit folder, the work folder and the driver export are made
 writable by Administrators and SYSTEM only (owner Administrators; Users read and execute). The
 walk opens every item by handle, never follows a link and refuses junctions. Git trusts
-(`safe.directory`) the clone only. Each update file's SHA-1 is checked against its name right
-before it is applied, drivers are checked against the harvest's SHA-256 manifest, and `oscdimg`
+(`safe.directory`) the clone only. Each update file's SHA-1 is checked against its name, and its
+Microsoft signature, right before it is applied, drivers are checked against the harvest's SHA-256 manifest, and `oscdimg`
 runs only with the exact ADK signer.
 
 **Why.** The build runs elevated. An input a standard user can write is a path from standard user
@@ -516,7 +517,7 @@ shows.
 
 ### One public commit per release, through a pull request
 
-**Decision.** The public repository gets one commit per release: the export of the released
+**Decision.** The public `main` gets one commit per release: the export of the released
 commit ([MAINTAINING, The public export](MAINTAINING.md#the-public-export)), on top of the
 public `main`, under the neutral name `W11Kit contributors`. It arrives as a pull request from
 a branch `release/<version>`, passes the same checks as any other pull request, and lands as a
@@ -531,12 +532,38 @@ public lint checks, and CodeQL on the Python and workflow files, before anything
 `main`; Scorecard rates the repository after the merge. The working
 repository's history stays private: it holds host names and notes that must not be public.
 
-**Cost.** The public history has one commit per release, not the individual changes; the
-changelog says what changed. The maintainer, who is also the code owner, lands it with the
+**Cost.** `main` has one commit per release, not the individual changes; the changelog says
+what changed, and the states between releases are on `next`
+([below](#interim-versions-on-the-public-branch-next)). The maintainer, who is also the code owner, lands it with the
 ruleset's bypass, by a push, not a merge button. A tag can only be made after the merge, and a published release can't be
 changed (immutable releases): a fix is a new release. The kit's updater only moves forward along
 this history, so the public `main` must never be rewritten: after a force-push every existing
 kit refuses all later releases, and its users have to clone afresh.
+
+### Interim versions on the public branch next
+
+**Decision.** Between releases, each merged batch is published on a public branch `next`: the
+same checked export as a release (`--final`), as one commit under the neutral name
+`W11Kit contributors`, with the subject `W11Kit next: <summary>`. It has no tag and no
+signature. Each commit sits on top of the previous `next` commit. When a release has landed on
+`main` since, that release commit is its second parent. So `next` only grows: it is never
+force-pushed. `main` stays as it is, and pull requests are based on `main`.
+
+**Why.** Anyone can read and review what is coming before it is released, batch by batch, in the
+public repository (the OpenSSF Best Practices badge asks for interim versions there). A branch
+that only grows can be protected against force-pushes, a clone of it keeps working with
+`git pull`, and every interim state stays readable. `git diff main next` shows what is not
+released yet. The other way, one commit on top of the newest release rebuilt and force-pushed
+each time, would show only the newest interim state, and would break every clone of `next`.
+
+**Cost.** A `next` commit is not a release: it is not signed, it may not have passed the VM test
+a release needs ([above](#a-release-is-proven-by-the-vm-test)) (its message says whether it
+did, from the test runs' own records), and the kit's update never
+installs it (it takes only signed `v*` tags). A kit checked out on `next` is not updated at all:
+the next release is a new commit on `main`, which does not contain the `next` commits, so the
+update refuses it ([SECURITY](../../SECURITY.md#verifying-a-release)); clone a release afresh.
+The history of `next` has a merge after each release, and publishing it is one more step after
+each batch ([MAINTAINING](MAINTAINING.md#publishing-an-interim-version)).
 
 ## Outside the kit's job
 

@@ -87,8 +87,9 @@ The steps:
    **Professional** image is exported from `install.wim` (or `install.esd`) and mounted. Its
    language is checked again on the image itself.
 7. **Updates**, in Microsoft's order: LCU → component cleanup (no `/ResetBase`, so updates stay
-   uninstallable on the installed PC) → .NET. Each file's SHA-1 is checked against the one in its
-   name right before it is applied; a mismatch stops the build. Only the target LCU belongs in
+   uninstallable on the installed PC) → .NET. Right before it is applied, each file's SHA-1 is checked
+   against the one in its name, and its Authenticode signature must be valid and Microsoft's;
+   either failing stops the build. Only the target LCU belongs in
    `updates\lcu`: every package there must apply.
 8. **WinRE** (the recovery environment, `Winre.wim` inside the image): the LCU first, for its
    servicing stack, then the Safe OS updates, then the curated drivers of class `Net`,
@@ -272,7 +273,7 @@ What else protects the build's inputs:
 | What | Protection |
 |---|---|
 | Elevated `git` on the kit | `safe.directory` is that clone only, never `*`. The launcher's pull offer passes none, so Git refuses a clone that is not locked yet |
-| Updates | Each file's SHA-1 is checked against the one in its Update Catalog name right before it is applied. DISM checks the packages' signatures |
+| Updates | Right before it is applied: each file's SHA-1 against the one in its Update Catalog name, and its Authenticode signature (valid, Microsoft Corporation) |
 | Baseline zips | SHA-256 pinned in each `source.json`; the importer refuses anything else. Every build imports again from the checked zip, and the read-back compares the staged data with the import's index |
 | Curated drivers | The harvest writes the SHA-256 of every `_Curated` file; the build refuses a changed, added or missing file |
 | `oscdimg.exe` | Used only if validly signed by exactly the ADK's pinned signer (`config\installers.json`), wherever it is found |
@@ -438,9 +439,10 @@ config/    settings.defaults.json   the kit's defaults (yours: settings.local.js
            removal-manifest.json  image.json  LayoutModification.json  wslconfig
            vm-expected.json         validator rows expected to fail in a VM
 dev/       maintainer tooling: Test-KitSyntax.sh, Test-Profiles.py, Test-Units.py, Test-KitUpdate.ps1,
-           Test-DocLinks.py, Export-Public.sh, Get-ReleaseEvidence.py
+           Test-DocLinks.py, Export-Public.sh (and its gitleaks.toml), Land-Release.sh,
+           Publish-Next.sh, Get-ReleaseEvidence.py, bandit.yaml; fuzz/ (the parsers' fuzz harnesses)
 docs/      GUIDE, AFTER-INSTALL, MONTHLY, TROUBLESHOOTING, GLOSSARY; reference/; dev/
-.github/   the lint workflow, issue and pull-request templates
+.github/   the lint, fuzz, Scorecard and stale-pins workflows; Dependabot; issue and pull-request templates
 work/      NOT in the repository (git ignores it): the work folder of a build PC
 ```
 

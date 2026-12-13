@@ -4,11 +4,18 @@
 [![release](https://img.shields.io/github/v/release/jim-wyatt/w11kit?include_prereleases&sort=semver)](https://github.com/jim-wyatt/w11kit/releases)
 [![license: MIT](https://img.shields.io/github/license/jim-wyatt/w11kit)](LICENSE)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/jim-wyatt/w11kit/badge)](https://scorecard.dev/viewer/?uri=github.com/jim-wyatt/w11kit)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18066/badge)](https://www.bestpractices.dev/projects/18066)
 
 W11Kit helps you reinstall Windows 11 Pro on your own PC from scratch, with Microsoft's security
 baselines applied from the first sign-in. It builds a custom install file (an ISO) from Microsoft's
 official Windows, with your PC's own drivers and this month's updates already inside. It tests that
 ISO in a virtual machine, and it gives you a one-click check for the finished PC.
+
+**Where this is going.** The aim is a Windows 11 that a careful skeptic can trust: someone who has
+stayed on Windows 10 because of telemetry, Recall, Copilot, ads or a forced Microsoft account.
+The kit should answer each of those with evidence you can check, through a process a first-time
+power user can follow. That is the direction, not today's state: what works now and what is
+planned is in [Where this is going](#where-this-is-going).
 
 **New here?** [Is this for you?](#is-this-for-you) · [What it costs](#what-it-costs) ·
 [Start with the guide](docs/GUIDE.md). Read the box below first.
@@ -41,7 +48,9 @@ ISO in a virtual machine, and it gives you a one-click check for the finished PC
 >   selected DISA STIG settings, with documented exceptions. It is **not** STIG-compliant, CIS-
 >   certified, audited or approved by anyone, and it is not meant for regulated, corporate or
 >   safety-critical systems without your own review. A hardened configuration lowers risk; it
->   does not make a PC secure.
+>   does not make a PC secure. Published mappings to these standards are planned
+>   ([Where this is going](#where-this-is-going)); a mapping shows what the image sets, it is not
+>   a certification.
 > - **Not affiliated.** W11Kit is an independent project. It is not affiliated with, endorsed or
 >   sponsored by Microsoft, the U.S. Department of Defense / DISA, Lenovo or any other company
 >   named here. See [NOTICE](NOTICE).
@@ -131,6 +140,25 @@ every PC.
 The full list, with the reason for each and how to change it:
 [What is different on this PC](docs/AFTER-INSTALL.md#what-is-different-on-this-pc).
 
+## Where this is going
+
+W11Kit is being generalized for anyone with a supported PC, built to professional standards and
+written for people who are not professionals. The plan, in the order it is meant to land
+([ROADMAP](ROADMAP.md)):
+
+| Planned | Today |
+|---|---|
+| **Build from Windows 10 22H2 or Windows 11**, so you can build on the PC you have and install over it | The build PC must run Windows 11 Pro |
+| **Published compliance mappings**: each setting traced to Microsoft's security baseline, the CIS benchmark, the DISA STIG and NIST SP 800-53, generated from the checks the kit actually runs | Microsoft's baselines are applied and checked; selected STIG settings are adopted, with a [rule-by-rule review](docs/dev/reviews/STIG-REVIEW.md). No published mapping yet |
+| **An evidence pack with every release**: the VM-test results, the validator report, the mappings and the build manifest, signed with the release key, and a plain-language summary | Each release carries its VM-test evidence; the tag is signed |
+| **Proof of where a fresh install connects**: a published network capture of its first hours | Not done yet |
+| **A check you can rerun**: repeat the VM test on your own PC and compare with the published results | The VM test exists (`Run-VmTest.cmd`); the comparison does not |
+| **Answers to the common objections** (diagnostic data, Recall and Copilot, Microsoft account, ads, forced updates, the hardware requirements), each with its evidence | The settings exist ([privacy](docs/reference/CONFIGURATION.md#privacy)); the page does not |
+| **Supply-chain evidence**: build provenance (SLSA), the OpenSSF Scorecard, and the OpenSSF Best Practices *passing* badge, then *silver* | Signed tags and pinned, verified inputs. No build provenance yet. [Scorecard](https://scorecard.dev/viewer/?uri=github.com/jim-wyatt/w11kit) runs on every change and scores 7 of 10. Its reasons for the low checks: changes are not approved by a second person (one maintainer), no contributors from other organizations, a repository under 90 days old, branch protection that is not maximal (only the maintainer works on it), and fuzzing and the Best Practices badge, which are new. [GOVERNANCE](GOVERNANCE.md) says which checks one maintainer can't meet. The [Best Practices self-assessment](https://www.bestpractices.dev/en/projects/18066/passing) is **in progress**: most answers are not entered yet, so the badge shows a low percentage. Our own review found two required criteria unmet: interim versions in the open, and update files checked only by SHA-1. This release adds the branch `next` and a Microsoft signature check on every update file to address them; the SHA-1 check stays as well |
+
+What will not change: Windows 11 **Pro** only, on hardware that meets Windows 11's requirements,
+with your own licence, through the same guided console. No date is promised.
+
 ## What this is, and what it is not
 
 - **It is** a build kit for one PC at a time: yours. You run it, you keep the result.
@@ -165,7 +193,7 @@ the PC it runs on: [Secure Boot 2023 certificates](docs/reference/SECURITY-BASEL
 |---|---|
 | **Tested** (build and Hyper-V VM test; `legion-t5` also a real install) | The reference profile `legion-t5` (Lenovo Legion T5 30AGB10: AMD Ryzen CPU, NVIDIA GeForce graphics, Realtek wired network, MediaTek Wi-Fi) and the `generic` profile. English (United States). Build PC: Windows 11 Pro |
 | **Expected to work, unproven** | A real install on other models. Intel CPUs. Intel or AMD graphics. Laptops. PCs with Wi-Fi only (the install expects a network cable). A `hibernate` profile on a PC that only supports Modern Standby |
-| **Not supported** | Display languages other than English (`en-US`, `en-GB`) for now ([why](docs/reference/CONFIGURATION.md#another-language)). ARM64 PCs. Windows 11 Home (as the build PC or as the installed edition). A Windows 10 build PC. Dual boot. PCs managed by an employer or school. Upgrading an existing install in place |
+| **Not supported** | Display languages other than English (`en-US`, `en-GB`) for now ([why](docs/reference/CONFIGURATION.md#another-language)). ARM64 PCs. Windows 11 Home (as the build PC or as the installed edition). A Windows 10 build PC, for now (it is [planned](#where-this-is-going)). Dual boot. PCs managed by an employer or school. Upgrading an existing install in place |
 
 Installed it on another model? A [hardware profile](CONTRIBUTING.md#contributing-a-hardware-profile)
 with your report helps the next person.

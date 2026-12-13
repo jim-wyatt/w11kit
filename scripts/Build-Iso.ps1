@@ -425,13 +425,18 @@ function Get-Packages([string]$Sub, [string]$Filter) {
     if (Test-Path $d) { @(Get-ChildItem $d -File -Filter $Filter | Where-Object { $_.Extension -eq [IO.Path]::GetExtension($Filter) } | Sort-Object { Get-KbNumber $_.Name }, Name) } else { @() }
 }
 # An update file, checked right before it is applied: Update Catalog files carry their own
-# SHA-1 in the name (<kb>_<sha1>.msu/.cab; scripts\Get-Updates.py checks it at download).
-# A file without one, or changed since, stops the build.
+# SHA-1 in the name (<kb>_<sha1>.msu/.cab; scripts\Get-Updates.py checks it at download), and
+# Microsoft's Authenticode signature (SHA-256), which must be valid and Microsoft's. A file
+# without a catalog name, changed since, or not signed by Microsoft stops the build.
 function Assert-UpdateFile([IO.FileInfo]$File) {
     if ($File.Name -notmatch '_([0-9a-fA-F]{40})\.(msu|cab)$') { throw "$($File.FullName) is not named like an Update Catalog file (<kb>_<SHA-1>.msu/.cab), so it can't be checked: delete it and fetch the updates again (scripts\Get-Updates.py)." }
     $want = $Matches[1].ToUpperInvariant()
     $got = (Get-FileHash -LiteralPath $File.FullName -Algorithm SHA1).Hash
     if ($got -ne $want) { throw "$($File.FullName): SHA-1 $got does not match the one in its name ($want): changed or damaged since the download. Delete it and fetch the updates again (scripts\Get-Updates.py)." }
+    $sig = Get-AuthenticodeSignature -LiteralPath $File.FullName
+    if ($sig.Status -ne 'Valid' -or "$($sig.SignerCertificate.Subject)" -notlike 'CN=Microsoft Corporation,*') {
+        throw "$($File.FullName): not validly signed by Microsoft (signature $($sig.Status), signer '$($sig.SignerCertificate.Subject)'). Delete it and fetch the updates again (scripts\Get-Updates.py)."
+    }
 }
 # The cumulative update into a Windows PE image (WinRE, boot.wim), as Microsoft's sample
 # does ("Update Windows installation media with Dynamic Update"): there error 0x8007007e

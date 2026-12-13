@@ -8,3 +8,7 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # A release is proposed only once it is a week old: time for a bad release to be
+    # found and withdrawn before it is pinned here
+    cooldown:
+      default-days: 7

@@ -133,7 +133,8 @@ A profile without a real-install report can be merged as *VM-tested only*; its R
 
 ## Pull requests
 
-- One topic per pull request. Describe what changed and why, and which tests you ran.
+- One topic per pull request, based on `main`. Describe what changed and why, and which tests
+  you ran.
 - Run the syntax gate before you push.
 - Commit messages: a short summary line, then details if needed.
 - Sign your commits off (`git commit -s`): see below.
@@ -145,12 +146,25 @@ per release** ([why](docs/dev/DECISIONS.md#one-public-commit-per-release-through
 So a pull request here is reviewed and checked as usual, but it isn't merged on its own:
 
 1. When it is accepted, the maintainer applies it to the working repository, with you as the
-   author of your commits.
+   author of your commits. The maintainer reads the whole change before it goes on any branch
+   there: the build and its VM test run as administrator on the maintainer's build PC, so
+   nothing runs there that has not been read.
 2. A change to what the image contains is proven there by a build and the hands-off VM test.
+   Once it is merged there, it appears on the branch `next` ([below](#the-branch-next)).
 3. It ships in the next release. That release's commit names you as co-author
    (`Co-authored-by:`, so GitHub shows it), and its CHANGELOG entry credits you, unless you ask
    not to be named.
 4. Your pull request is then closed with a link to the release.
+
+### The branch next
+
+The branch `next` shows what is coming before it is released: after each batch of changes, one
+commit `W11Kit next: <summary>` under the neutral name `W11Kit contributors`
+([why](docs/dev/DECISIONS.md#interim-versions-on-the-public-branch-next)). Read it, try it, and
+report what you find. But it is **not a release**: it is not signed, and the kit's update never
+installs it. Its commit message says whether it passed the VM test (`VM test: ...`), read from
+the test runs' own records. Don't build a PC you rely on from it. Base pull
+requests on `main`, as above: `next` is never merged into `main`.
 
 ## Licence of contributions
 

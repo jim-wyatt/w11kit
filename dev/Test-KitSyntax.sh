@@ -7,6 +7,9 @@
 #                dev/Test-KitUpdate.ps1 (the updater against real signed tags)
 #   *.py         python3 -m py_compile (bytecode into a temp dir, not the repo)
 #   *.sh         bash -n; shellcheck too if installed (warnings shown, not fatal)
+#   linters      if installed (warnings shown, not fatal; the lint workflow runs them pinned,
+#                and there a finding fails): zizmor and actionlint on .github/, Bandit
+#                on the Python (dev/bandit.yaml)
 #   config/*.json, config/baselines/**.json (the baseline pins), private/*.json (when the
 #                folder is there)  must parse
 #   profiles/*/profile.json  dev/Test-Profiles.py (the rules of KitProfile.ps1's Test-KitProfile)
@@ -96,6 +99,24 @@ if (( ${#SH[@]} )) && command -v shellcheck >/dev/null; then
     fi
 fi
 
+# --- Linters: zizmor, actionlint, Bandit (if installed) --------------------------------
+lint() {   # lint <name> <command...>: the command's output as warnings
+    local out line rc
+    out=$("${@:2}" 2>&1); rc=$?
+    (( rc )) || return 0
+    [[ -n $out ]] || out="exit code $rc"
+    while IFS= read -r line; do echo "$1 (not fatal): $line"; done <<<"$out"
+    warnings=$((warnings + 1))
+}
+if [[ -d .github/workflows ]]; then
+    command -v zizmor >/dev/null && lint zizmor zizmor --offline --quiet .github
+    command -v actionlint >/dev/null && lint actionlint actionlint -no-color .github/workflows/*.yml
+fi
+if (( ${#PY[@]} )) && command -v bandit >/dev/null; then
+    lint bandit bandit -q -c dev/bandit.yaml -f custom \
+        --msg-template '{relpath}:{line}: {test_id} ({severity}): {msg}' "${PY[@]}"
+fi
+
 # --- JSON -----------------------------------------------------------------------------
 for f in "${JSON[@]}"; do
     msg=$(python3 -c '
@@ -151,6 +172,6 @@ for f in "${nohdr[@]}"; do fail "$f: no SPDX licence header in its first lines (
 ph=$(git -C "$REPO" grep -n -e '<repository'' URL>' -e '<security'' contact>' -e 'OWN''ER/REPO' -- ':!private' ':!dev/Export-Public.sh' 2>/dev/null)
 [[ -n $ph ]] && { echo "$ph"; fail 'placeholders: a release placeholder (repository URL, security contact, owner/repo) is back (above)'; }
 
-summary="${#PS[@]} PowerShell, ${#PY[@]} Python, ${#SH[@]} shell, ${#JSON[@]} JSON files, ${#PROFILES[@]} profiles, $links doc links: $errors error(s), $warnings shellcheck warning(s)"
+summary="${#PS[@]} PowerShell, ${#PY[@]} Python, ${#SH[@]} shell, ${#JSON[@]} JSON files, ${#PROFILES[@]} profiles, $links doc links: $errors error(s), $warnings linter warning(s)"
 if (( errors )); then echo "SYNTAX FAIL: $summary"; exit 1; fi
 echo "SYNTAX OK: $summary"

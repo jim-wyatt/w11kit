@@ -20,7 +20,7 @@ body:
     attributes:
       label: Kit release
       description: "`git describe --tags` in your kit folder (e.g. C:\\W11Kit). A ZIP copy: the version in its CHANGELOG.md."
-      placeholder: v0.1.1-beta
+      placeholder: v0.1.2-beta
     validations:
       required: true
   - type: input

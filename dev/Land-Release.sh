@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2026 The W11Kit contributors
-# Lands a reviewed release and signs its tag: steps 4 to 6 of "Publishing a release"
+# Lands a reviewed release and signs its tag: steps 4 to 7 of "Publishing a release"
 # (docs/dev/MAINTAINING.md). Runs in WSL or Linux, in the clone of the public repository where
 # the release commit was made (the commands dev/Export-Public.sh prints), on branch
 # release/<version>. It asks before each step that can't be undone, and stops at the first
@@ -13,7 +13,9 @@
 #   -C <dir>              the release clone (default: the current folder)
 #   --key <file>          the private release key (default: ~/.ssh/w11kit-release; the backup
 #                         key only if the release key is lost: SECURITY.md)
-#   --evidence <file>     a test evidence file to attach to the draft release (repeat it)
+#   --evidence <file>     a test evidence file to attach to the draft release (repeat it;
+#                         at least one: a release with no file attached is not seen by
+#                         Scorecard's Signed-Releases check)
 #
 # The steps:
 #   1  checks: branch release/<version>, a clean tree, the commit 'W11Kit <version>' by
@@ -24,7 +26,10 @@
 #      and that it names v<version> and points at the release commit
 #   4  pushes the tag (a v* tag can't be moved or deleted afterwards)
 #   5  with gh: a DRAFT GitHub release from the tag, the CHANGELOG section as its notes, the
-#      evidence files attached. Publishing it stays a step by hand, after reading it.
+#      evidence files attached, marked a pre-release when the version has a suffix (-beta).
+#      Publishing it stays a step by hand, after reading it
+#   6  with gh, once the release is published: runs the Scorecard workflow
+#      (gh workflow run scorecard.yml), so its Signed-Releases check sees the new release
 # Run it again after a stop: steps already done are checked and skipped.
 set -euo pipefail
 
@@ -37,7 +42,7 @@ while (( $# )); do
         -C) DIR=${2:?-C needs a folder}; shift 2 ;;
         --key) KEY=${2:?--key needs a file}; shift 2 ;;
         --evidence) EVIDENCE+=("${2:?--evidence needs a file}"); shift 2 ;;
-        -h|--help) sed -n '4,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '4,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*) die "unknown option $1" ;;
         *) [[ -z $VERSION ]] || die "one version only"; VERSION=$1; shift ;;
     esac
@@ -103,16 +108,27 @@ fi
 
 echo "== 5. Draft GitHub release"
 if ! command -v gh >/dev/null; then
-    echo "   no gh: create the draft by hand (MAINTAINING, step 6)"; exit 0
+    echo "   no gh: create the draft by hand, publish it, then run the Scorecard workflow (MAINTAINING, steps 6 and 7)"; exit 0
 fi
 if gh release view "$TAG" >/dev/null 2>&1; then
     echo "   a release for $TAG exists: $(gh release view "$TAG" --json url,isDraft -q '"\(.url) (draft: \(.isDraft))"')"
-    exit 0
+else
+    NOTES=$(mktemp); trap 'rm -f "$NOTES"' EXIT
+    awk -v v="## $VERSION" 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > "$NOTES"
+    [[ -s $NOTES ]] || die "no section '## $VERSION' in CHANGELOG.md"
+    (( ${#EVIDENCE[@]} )) || die "give at least one --evidence file: a release with no file attached is not seen by Scorecard's Signed-Releases check"
+    ask "Create a DRAFT release for $TAG with the CHANGELOG notes and ${#EVIDENCE[@]} evidence file(s)?"
+    PRE=(); [[ $VERSION == *-* ]] && PRE=(--prerelease)   # 0.1.1-beta: a pre-release, as GitHub marks it
+    gh release create "$TAG" --draft "${PRE[@]}" --verify-tag --title "W11Kit $VERSION" --notes-file "$NOTES" "${EVIDENCE[@]}"
 fi
-NOTES=$(mktemp); trap 'rm -f "$NOTES"' EXIT
-awk -v v="## $VERSION" 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > "$NOTES"
-[[ -s $NOTES ]] || die "no section '## $VERSION' in CHANGELOG.md"
-(( ${#EVIDENCE[@]} )) || echo "   no --evidence given: the draft has no test evidence attached"
-ask "Create a DRAFT release for $TAG with the CHANGELOG notes and ${#EVIDENCE[@]} evidence file(s)?"
-gh release create "$TAG" --draft --verify-tag --title "W11Kit $VERSION" --notes-file "$NOTES" "${EVIDENCE[@]}"
-echo "   Read the draft on GitHub, then publish it there (releases are immutable once published)."
+
+echo "== 6. Publish, then re-run Scorecard"
+if [[ $(gh release view "$TAG" --json isDraft -q .isDraft) == true ]]; then
+    echo "   Read the draft on GitHub, then publish it there (releases are immutable once published)."
+    ask "Have you published it?"
+fi
+[[ $(gh release view "$TAG" --json isDraft -q .isDraft) == false ]] \
+    || die "$TAG is still a draft: publish it on GitHub, then run this script again"
+ask "Run the Scorecard workflow (gh workflow run scorecard.yml), so its Signed-Releases check sees $TAG?"
+gh workflow run scorecard.yml
+echo "   Scorecard started: its result shows on the repository's Security tab and on the README's badge."

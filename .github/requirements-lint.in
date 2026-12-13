@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
+# The Python linters of the lint workflow's linux job and dev/Test-KitSyntax.sh. The hashed
+# list they install from, requirements-lint.txt, is made from this file (docs/dev/DEPENDENCIES.md).
+zizmor==1.33.1
+bandit==1.9.4

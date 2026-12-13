@@ -176,11 +176,11 @@ Open a **new** Command Prompt as administrator (a new one finds the Git you just
 run:
 
 ```
-git clone --branch v0.1.1-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
-git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.1-beta
+git clone --branch v0.1.2-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
+git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.2-beta
 ```
 
-The first line downloads the release `v0.1.1-beta` (the project page lists newer ones: use the
+The first line downloads the release `v0.1.2-beta` (the project page lists newer ones: use the
 newest). **You'll see** a few lines ending with `done.` The second checks the release's signature:
 it prints `Good "git" signature for w11kit-release` and a fingerprint, which must be one of the two
 in [SECURITY.md](../SECURITY.md#verifying-a-release) on the project's page. Anything else: stop, don't
@@ -249,8 +249,8 @@ any key to continue*.
    administrator), so that it finds Git, and run:
 
    ```
-   git clone --branch v0.1.1-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
-   git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.1-beta
+   git clone --branch v0.1.2-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
+   git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.2-beta
    ```
 
    The second line checks the signature, as in [step 2](#download-and-check-the-kit). If it

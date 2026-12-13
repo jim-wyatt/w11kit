@@ -88,7 +88,15 @@ def parse_pol(b, where):
             if j >= len(b):
                 raise SystemExit(f'{where}: unterminated string at byte {i}')
             j += 2
-        return b[i:j].decode('utf-16le'), j + 2
+        try:
+            return b[i:j].decode('utf-16le'), j + 2
+        except UnicodeDecodeError:
+            raise SystemExit(f'{where}: a key or value name at byte {i} is not valid UTF-16') from None
+
+    def u32(i):
+        if i + 4 > len(b):
+            raise SystemExit(f'{where}: record cut short at byte {i}')
+        return struct.unpack_from('<I', b, i)[0]
 
     while i < len(b):
         i = expect(i, '[')
@@ -96,9 +104,9 @@ def parse_pol(b, where):
         i = expect(i, ';')
         name, i = string(i)
         i = expect(i, ';')
-        typ, = struct.unpack_from('<I', b, i)
+        typ = u32(i)
         i = expect(i + 4, ';')
-        size, = struct.unpack_from('<I', b, i)
+        size = u32(i)
         i = expect(i + 4, ';')
         data = b[i:i + size]
         if len(data) != size:
@@ -174,7 +182,11 @@ def read_inf(b, where):
     if not b.startswith(b'\xff\xfe'):
         raise SystemExit(f'{where}: security template is not UTF-16LE with a BOM')
     sections, cur = {}, None
-    for raw in b[2:].decode('utf-16le').splitlines():
+    try:
+        text = b[2:].decode('utf-16le')
+    except UnicodeDecodeError:
+        raise SystemExit(f'{where}: security template is not valid UTF-16LE') from None
+    for raw in text.splitlines():
         line = raw.rstrip()
         if not line or line.lstrip().startswith(';'):
             continue
@@ -289,7 +301,10 @@ def import_zip(zf, src):
         aud = find(names, re.escape(d) + r'DomainSysvol/GPO/Machine/microsoft/windows nt/Audit/audit\.csv')
         info['auditCsv'] = bool(aud)
         for a in aud:
-            audits.append((a, zf.read(a).decode('utf-8-sig')))
+            try:
+                audits.append((a, zf.read(a).decode('utf-8-sig')))
+            except UnicodeDecodeError:
+                raise SystemExit(f'{a}: audit CSV is not valid UTF-8') from None
         gpos.append(info)
 
     def records_json(recs):
@@ -304,7 +319,10 @@ def import_zip(zf, src):
     if infs:
         files['security.inf'] = b'\xff\xfe' + merge_inf(infs).encode('utf-16le')
     if audits:
-        files['audit.csv'] = merge_audit(audits).encode('ascii')
+        merged = merge_audit(audits)
+        if not merged.isascii():
+            raise SystemExit('audit.csv: a subcategory name or setting is not plain ASCII, as Microsoft\'s audit CSVs are')
+        files['audit.csv'] = merged.encode('ascii')
 
     # Client-side extensions: every GPO's Backup.xml lists, plus the installer's extra ones
     ext = {'machine': {}, 'user': {}}

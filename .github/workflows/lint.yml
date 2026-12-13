@@ -11,7 +11,9 @@
 #            profiles/*/profile.json parses,
 #            config/autounattend.xml is well-formed XML
 #   linux    python3 -m py_compile, bash -n, shellcheck (warnings and errors fail;
-#            notes don't), dev/Test-Profiles.py (profile schema, docs/reference/PROFILES.md),
+#            notes don't), zizmor and actionlint on the workflows, Bandit on the Python
+#            (each pinned by hash; any finding fails), dev/Test-Profiles.py (profile
+#            schema, docs/reference/PROFILES.md), dev/Test-Units.py,
 #            dev/Test-DocLinks.py (relative Markdown links and #anchors), then the whole
 #            syntax gate as a contributor runs it
 name: lint
@@ -138,19 +140,52 @@ jobs:
       - name: Python compiles
         run: |
           set -euo pipefail
-          PYTHONPYCACHEPREFIX="$RUNNER_TEMP/pycache" python3 -m py_compile scripts/*.py dev/*.py
-          echo "$(ls scripts/*.py dev/*.py | wc -l) Python files compile"
+          py=(scripts/*.py dev/*.py)
+          PYTHONPYCACHEPREFIX="$RUNNER_TEMP/pycache" python3 -m py_compile "${py[@]}"
+          echo "${#py[@]} Python files compile"
 
       - name: Shell syntax (bash -n)
         run: |
           set -euo pipefail
-          for f in dev/*.sh; do bash -n "$f"; done
-          echo "$(ls dev/*.sh | wc -l) shell files parse"
+          sh=(dev/*.sh)
+          for f in "${sh[@]}"; do bash -n "$f"; done
+          echo "${#sh[@]} shell files parse"
 
       - name: shellcheck (warning and above)
         run: |
           shellcheck --version | head -2
           shellcheck -S warning -f gcc dev/*.sh
+
+      - name: Install the linters (pinned by hash)
+        # zizmor and Bandit from PyPI, every package by its SHA-256 in
+        # .github/requirements-lint.txt; actionlint from its GitHub release, by its SHA-256
+        # (docs/dev/DEPENDENCIES.md). No third-party action.
+        env:
+          ACTIONLINT_VERSION: '1.7.12'
+          ACTIONLINT_SHA256: '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8'
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install --quiet --disable-pip-version-check --require-hashes --only-binary=:all: -r .github/requirements-lint.txt
+          tgz="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -sSfL -o "$tgz" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  $tgz" | sha256sum -c --quiet
+          tar -xzf "$tgz" -C "$RUNNER_TEMP/lint/bin" actionlint
+          "$RUNNER_TEMP/lint/bin/zizmor" --version
+          "$RUNNER_TEMP/lint/bin/actionlint" --version | head -1
+          "$RUNNER_TEMP/lint/bin/bandit" --version | head -1
+
+      - name: zizmor (the workflows' security; any finding fails)
+        run: |
+          "$RUNNER_TEMP/lint/bin/zizmor" --offline .
+
+      - name: actionlint (the workflows' syntax, and shellcheck on their scripts)
+        run: |
+          "$RUNNER_TEMP/lint/bin/actionlint" -shellcheck "$(command -v shellcheck)"
+
+      - name: Bandit (the Python's security; any finding fails, skips in dev/bandit.yaml)
+        run: |
+          "$RUNNER_TEMP/lint/bin/bandit" -q -c dev/bandit.yaml -r scripts dev
 
       - name: Hardware profiles (dev/Test-Profiles.py)
         run: python3 dev/Test-Profiles.py

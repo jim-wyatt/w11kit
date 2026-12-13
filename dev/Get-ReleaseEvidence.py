@@ -7,7 +7,8 @@
 
 <results folder> holds one test's RESULT and vmtest.log (a CI run's C:\\W11Kit\\work\\ci\\<run>,
 or the files of a test by hand); the build manifest is found next to the ISO named in RESULT,
-or passed with --manifest. The output is Markdown: the result, the Windows build, the update
+or in the results folder under that ISO's name (a test cycle keeps it there), or passed with
+--manifest. The output is Markdown: the result, the Windows build, the update
 files, the security baselines (with their SHA-256), the image checks and the VM test's own
 summary, as Test-IsoInHyperV.ps1 printed it.
 
@@ -178,30 +179,40 @@ def evidence(release, result, log, manifest):
     return '\n'.join(md)
 
 
+def find_manifest(results, result):
+    """The build manifest of the ISO that RESULT names: the published copy first (a passed ISO is
+    moved), then the built one, then that ISO's manifest in the results folder (a test cycle
+    deletes its ISO and keeps the manifest there). None when there is none."""
+    lines = result.split('\n')
+    iso = [l.split(' ', 1)[1].strip() for w in ('published ', 'built ') for l in lines if l.startswith(w)]
+    for m in (wsl_path(i + '.manifest.json') for i in iso):
+        if os.path.exists(m):
+            return m
+    for i in iso:
+        m = os.path.join(results, i.replace('\\', '/').rsplit('/', 1)[-1] + '.manifest.json')
+        if os.path.exists(m):
+            return m
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('results')
     ap.add_argument('--release', required=True, help='the release version, e.g. 0.1.1-beta')
-    ap.add_argument('--manifest', help='the build manifest (default: next to the ISO in RESULT)')
+    ap.add_argument('--manifest', help='the build manifest (default: next to the ISO in RESULT, else that ISO\'s manifest in the results folder)')
     ap.add_argument('--commit', help='the commit being released (default: this kit folder\'s HEAD)')
     ap.add_argument('--out', help='output file (default: evidence-<profile>.md here)')
     a = ap.parse_args()
     result = read_text(os.path.join(a.results, 'RESULT'))
     log = read_text(os.path.join(a.results, 'vmtest.log'))
-    mpath = a.manifest
+    mpath = a.manifest or find_manifest(a.results, result)
     if not mpath:
-        # The published copy first: the built ISO is moved when the test passes
-        lines = result.split('\n')
-        iso = [l.split(' ', 1)[1].strip() for w in ('published ', 'built ') for l in lines if l.startswith(w)]
-        found = [m for m in (wsl_path(i + '.manifest.json') for i in iso) if os.path.exists(m)]
-        if not found:
-            sys.exit('No build manifest next to the ISO that RESULT names: pass --manifest')
-        mpath = found[0]
+        sys.exit('No build manifest next to the ISO that RESULT names, or in the results folder: pass --manifest')
     with open(mpath, encoding='utf-8-sig') as f:
         manifest = json.load(f)
     commit = a.commit
-    if not commit:
-        r = subprocess.run(['git', '-C', KIT, 'rev-parse', 'HEAD'], capture_output=True, text=True)
+    if not commit:   # Bandit B607 (git from PATH): a maintainer's PC
+        r = subprocess.run(['git', '-C', KIT, 'rev-parse', 'HEAD'], capture_output=True, text=True)  # nosec B607
         commit = r.stdout.strip() if r.returncode == 0 else ''
     wrong = check_commit(manifest, commit)
     if wrong:
