@@ -251,8 +251,8 @@ It checks:
 - every `profiles/*/profile.json` against the profile rules (`dev/Test-Profiles.py`);
 - the unit tests of the Python logic (`dev/Test-Units.py`, standard library only): the
   Registry.pol reader and writer, the security-template and audit merges, the update
-  catalog parsing, and the release evidence (only a passed test; no account name, computer
-  name or local path in it);
+  catalog parsing, the image-input hash, and the release evidence (only a passed test of a
+  commit with the release's image inputs; no account name, computer name or local path in it);
 - the updater against real signed tags (`dev/Test-KitUpdate.ps1`, through `powershell.exe`): in
   a temporary folder it signs test releases with a key made there, then checks that the updater
   takes a final release over its pre-release, and refuses an unsigned tag, a tag signed by another

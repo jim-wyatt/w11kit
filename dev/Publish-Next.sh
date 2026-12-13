@@ -18,7 +18,7 @@
 #
 # The steps:
 #   0  the VM test: the passed runs in the results folder for this commit, or for an earlier
-#      commit when nothing the image is built from has changed since; written into the message
+#      commit when its image-input hash is the same; written into the message
 #   1  the export: dev/Export-Public.sh --final into a temporary folder; it must end in EXPORT OK
 #   2  a fresh clone of the public repository, into a temporary folder
 #   3  the commit, on the public next. Its parent is next; if a release landed on main since,
@@ -81,8 +81,10 @@ trap 'rm -rf -- "$WORK"' EXIT
 
 # The VM test, from the runs' own records: RESULT names the commit and ends in RESULT: PASS,
 # W11Kit-Validation.json names the profile. An earlier commit counts only when nothing the
-# image is built from (config, payload, profiles, scripts, the launchers) has changed since.
-IMAGE_PATHS=(config payload profiles scripts ':(glob)*.cmd')
+# image is built from has changed since: the same image-input hash (config, payload, profiles,
+# scripts, the launchers), computed by dev/Get-ReleaseEvidence.py as the release evidence does.
+image_hash() { python3 -I "$REPO/dev/Get-ReleaseEvidence.py" --image-hash "$1" --repo "$REPO" 2>/dev/null; }
+this_hash=$(image_hash "$commit") || die "cannot compute the image-input hash of ${commit:0:12}"
 echo "== 0. The VM test of ${commit:0:12}"
 declare -A exact=() earlier=()
 if [[ -d $results ]]; then
@@ -97,7 +99,7 @@ if [[ -d $results ]]; then
         if [[ $sha == "$commit" ]]; then
             exact[$prof]=1
         elif git -C "$REPO" merge-base --is-ancestor "$sha" "$commit" 2>/dev/null &&
-             git -C "$REPO" diff --quiet "$sha" "$commit" -- "${IMAGE_PATHS[@]}"; then
+             [[ $(image_hash "$sha") == "$this_hash" ]]; then
             earlier[$prof]=1
         fi
     done

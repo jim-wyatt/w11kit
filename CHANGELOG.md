@@ -5,6 +5,11 @@ Notable changes to W11Kit, newest first. What the kit is and how to use it:
 
 ## Unreleased
 
+- **Release evidence is keyed on the image inputs, not the exact commit.** A passed VM test
+  proves any later commit with the same image-input hash (the git ids of `config`, `payload`,
+  `profiles`, `scripts` and the launchers), so a docs-only change after a test needs no new run.
+  The evidence file shows the hash and how to recompute it from the public tag; a test of
+  changed image inputs, or of a build with no known commit, is refused.
 - **Best Practices: the test policy and coding standards.** CONTRIBUTING states the test policy
   (new functionality has tests, a bug fix has a regression test or a reason) and which tools
   enforce the coding rules. The pull request template asks for tests, SECURITY lists how a report

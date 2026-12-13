@@ -595,6 +595,14 @@ checks every change that arrives and the repository itself. Nothing is pushed to
 automatically: the build PC holds no GitHub credential, and every public commit and tag is
 pushed by the maintainer, who signs the tags. No public workflow runs on the build PC.
 
+A VM test also proves a later commit that builds the same image. The proof is keyed on the
+*image-input hash*, not on the commit: the hash of the git object ids of `config`, `payload`,
+`profiles`, `scripts` and the launchers ([how](MAINTAINING.md#the-image-input-hash)). A docs-only
+change after a test does not cost another hour-long run; any change to what the image is built
+from does. The hash is computed from the commit the manifest names, by one function used for the
+release evidence and the `next` commit's VM-test line, and anyone can recompute it from the
+public tag, because the tree ids are the same on both sides.
+
 **Why.** The build PC runs the build as administrator: a credential there that could push to
 the public repository, or a public workflow able to reach it, would make it the most valuable
 target in the project. Running the same check scripts on both sides means a problem shows

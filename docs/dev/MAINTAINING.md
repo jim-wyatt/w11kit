@@ -364,6 +364,23 @@ When it passes, it prints the commands that publish the release, and does not ru
 interim version on the branch `next` is published by `dev/Publish-Next.sh`, which runs the export
 itself ([below](#publishing-an-interim-version)).
 
+### The image-input hash
+
+A test of one commit proves another when the two build the same image. The *image-input hash* of a
+commit is the SHA-256 of these lines, one per path, sorted by path: `<git object id> <path>` for
+`config`, `payload`, `profiles`, `scripts` and each top-level `*.cmd` file. A change to the docs,
+`dev/`, the CI files or the README does not change it; a change to anything the image is built
+from does. The build manifest names the built commit (`kitRevision`), and the hash is computed
+from that commit, never typed in. `python3 dev/Get-ReleaseEvidence.py --image-hash <commit>` prints
+it; `dev/Publish-Next.sh` and the release evidence use that one function.
+
+The tree ids are the same in the working repository and in the public tag, so anyone can
+recompute the hash from the tag with plain git (`<tag>` is the release tag):
+
+```bash
+for p in config payload profiles scripts $(git ls-tree --name-only <tag> | grep '[.]cmd$'); do echo "$(git rev-parse <tag>:$p) $p"; done | LC_ALL=C sort -k2,2 | sha256sum
+```
+
 ### Publishing a release
 
 Before the export, bring `ROADMAP.md` up to date from the issue milestones: move what this release
@@ -411,8 +428,11 @@ comes from `TAG` in `dev/Export-Public.sh`: raise it with the CHANGELOG section.
    needs the test's build manifest (next to the tested ISO, or given with `--manifest`), so a
    release carries one file for each passed test whose manifest was kept, not one for every
    profile it was tested on. It copies only fields on an allow-list, and refuses a test that did
-   not pass, a test of any commit but the released one, and any output with an account name, the
-   computer name, a path, the commit or a line of the export's deny-list in it. **Every release
+   not pass, a test of a commit whose [image-input hash](#the-image-input-hash) differs from the
+   released commit's (or a build that names no commit), and any output with an account name, the
+   computer name, a path, the commit or a line of the export's deny-list in it. The evidence
+   file prints the image-input hash, so a test of an earlier commit stays valid across a
+   docs-only change. **Every release
    carries at least one file**: Scorecard's *Signed-Releases* check skips a release that has
    none. Check the draft, then publish it. Releases are immutable: a published release can't be
    edited.
@@ -442,8 +462,8 @@ It does these steps, and stops at the first that fails:
 
 0. Finds the VM test of the commit in the results folder: each run's `RESULT` names its commit
    and ends in `RESULT: PASS`, and its `W11Kit-Validation.json` names the profile. A passed run of
-   an earlier commit counts only when nothing the image is built from (`config`, `payload`,
-   `profiles`, `scripts`, the launchers) has changed since. The commit message says what it
+   an earlier commit counts only when its [image-input hash](#the-image-input-hash) is the
+   commit's. The commit message says what it
    found, in one line: `VM test: passed for this version (profiles: ...)`, `passed for an
    earlier version with the same image inputs`, or `no passed run`. It is read from the runs'
    own records, never typed in.
