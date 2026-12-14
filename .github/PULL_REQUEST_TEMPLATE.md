@@ -17,7 +17,7 @@
       "The test policy"), or this pull request says here why none can be written: <!-- reason -->
 
 - [ ] Docs updated in this PR for every changed setting, decision, check, default, option or message
-      (CONTRIBUTING.md, "Docs change with the code"), and `CHANGELOG.md`
+      (CONTRIBUTING.md, "Docs change with the code"), and `docs/CHANGELOG.md`
 - [ ] Security baseline: nothing weakened, or the exception is documented in
       `docs/reference/SECURITY-BASELINE.md` and checked by the validator
 - [ ] Profile changes: `scripts/KitProfile.ps1`, the profile check and `docs/reference/PROFILES.md` agree

@@ -108,12 +108,12 @@ maintainer's PC, signs only if the first is lost (`w11kit-release-backup`, finge
 [config/release-signers](../config/release-signers). Check a clone of a release, in a Command Prompt:
 
 ```
-git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.2-beta
+git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.3-beta
 ```
 
 It prints `Good "git" signature for w11kit-release` (or `w11kit-release-backup`) and the key's
 fingerprint. Compare that with the fingerprints above, as shown on the project's page. Then check that the release was signed
-under its own name: `git -C C:\W11Kit cat-file tag v0.1.2-beta` shows a line `tag v0.1.2-beta`
+under its own name: `git -C C:\W11Kit cat-file tag v0.1.3-beta` shows a line `tag v0.1.3-beta`
 (an old release published again under a newer name shows its old name there).
 
 **Releases before 0.1.1-beta** were signed with an earlier key, replaced in 0.1.1-beta and
@@ -140,7 +140,11 @@ download. Then `git -C C:\W11Kit -c advice.detachedHead=false checkout --quiet v
 delete `C:\W11Kit\work\release-signers-new`. From then on the kit's own update works again.
 Anything else: stop, and [report it](#reporting-a-vulnerability).
 
-On GitHub, the release's tag also shows **Verified**. That shows only that the signing key is
+The release commit on `main` is signed with the same key, from 0.1.3-beta on
+(earlier release commits and the interim commits on `next` are not signed). Check it the same way:
+`git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-commit v<version>^{commit}`.
+
+On GitHub, the release's tag, and from that release its commit, also show **Verified**. That shows only that the signing key is
 registered on the maintainer's GitHub account: whoever controls that account could register
 another key. The fingerprint comparison stays the real check.
 

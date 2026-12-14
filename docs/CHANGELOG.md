@@ -5,6 +5,34 @@ Notable changes to W11Kit, newest first. What the kit is and how to use it:
 
 ## Unreleased
 
+## 0.1.3-beta: CI that proves more, signed release commits (2026-12-13)
+
+Nothing in this release changes how you build: update the kit and build as before.
+
+**Windows build:** unchanged, 26300.10253 (the pins in `config/updates.json`). Tested with a
+build and the Hyper-V VM test (`RESULT: PASS`) for the `legion-t5` and `generic` profiles.
+
+- **The VM test waits for memory instead of failing at once.** When Hyper-V can't start the VM
+  because Windows has too little free memory (`0x800705AA`), `scripts/Test-IsoInHyperV.ps1` tries
+  again every 30 seconds for up to 5 minutes, then fails with a message that says what to close
+  (`-StartRetryMinutes`, [BUILD-OPTIONS](reference/BUILD-OPTIONS.md)). Fix with no automated
+  regression test: it needs Hyper-V short of memory; the retry was checked with a mocked
+  `Start-VM`.
+- **The release commit is signed, not only the tag.** From this release on, the public release
+  commit is signed with the release key, and the landing script refuses one that does not verify
+  against `config/release-signers` ([SECURITY](../.github/SECURITY.md#verifying-a-release)).
+- **PSScriptAnalyzer can't pass by not running.** If the analyzer module fails to load, the lint
+  run now fails, where it used to report no warnings. Fix with no automated regression test: it
+  needs a machine whose policy blocks the module. The same check now runs from one shared
+  script in both lint workflows, with the pins checked to match.
+- **Each fix names its regression test.** From this release on, each fix in this file names its
+  regression test or says why there is none, so the share of fixes with a test can be counted
+  ([The test policy](../.github/CONTRIBUTING.md#the-test-policy)).
+- **The build PC's CI jobs check before they start.** An image or test job reports free memory
+  and stops in its first minute if the VM can't fit; prunes the work folder (the newest two
+  releases are kept) and stops with under 100 GB free, naming what uses the space; and each
+  passed run writes its own evidence file ([TESTING](dev/TESTING.md)).
+
 - **Fewer files at the top.** CONTRIBUTING, SECURITY, CODE_OF_CONDUCT and GOVERNANCE are in
   `.github/` (GitHub still links them from the repository page), CHANGELOG and ROADMAP in `docs/`.
 - **Release evidence is keyed on the image inputs, not the exact commit.** A passed VM test

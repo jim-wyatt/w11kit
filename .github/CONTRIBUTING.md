@@ -51,6 +51,9 @@ links.
   hardware or a state the VM can't reproduce), the pull request says why, and says how you
   checked the fix instead.
 - The pull request template asks for one or the other.
+- **The share is public.** In the [CHANGELOG](../docs/CHANGELOG.md), each fix names its regression
+  test, or says why there is none. That is how the share of fixes with a regression test over
+  the last six months can be counted by anyone.
 
 ## Coding standards
 
@@ -67,7 +70,7 @@ only, how native tools are run, no secrets printed, docs in the same commit), in
   shown and do not fail the gate.
 - **The lint workflow** (`.github/workflows/lint.yml`) runs the same checks on every push and
   pull request, and there a finding fails: shellcheck at warning level and above, zizmor,
-  actionlint and Bandit (any finding). It also runs PSScriptAnalyzer, where an error fails and so
+  actionlint and Bandit (any finding). It also runs PSScriptAnalyzer (`dev/Invoke-PSScriptAnalyzer.ps1`), where an error fails and so
   does a warning, unless it is one of the reviewed warnings in `dev/pssa-known-warnings.txt`
   (counted per file and rule, each with its reason). A new warning fails. A few style rules are
   left out on purpose; the workflow names them.

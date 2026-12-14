@@ -524,9 +524,11 @@ commit ([MAINTAINING, The public export](MAINTAINING.md#the-public-export)), on 
 public `main`, under the neutral name `W11Kit contributors`. It arrives as a pull request from
 a branch `release/<version>`, passes the same checks as any other pull request, and lands as a
 fast-forward: the reviewed commit itself becomes `main`, so its neutral author is what the public
-history shows (a merge button would write a new commit under the account that presses it). The
+history shows (a merge button would write a new commit under the account that presses it, signed
+by GitHub, not by the maintainer). The maintainer signs that commit with the release key, the
+same key as the tag, and the landing script refuses a commit that does not verify. The
 signed tag is made on that commit; the release notes come from
-`CHANGELOG.md` and are published last.
+`docs/CHANGELOG.md` and are published last.
 
 **Why.** The public history only grows: every release tag stays on `main`, and clones keep
 working with `git pull`. The pull request shows the whole release as one diff and runs the

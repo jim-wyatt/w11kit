@@ -98,7 +98,7 @@ old. Both point to `Get-Updates.py --discover --write`.
    version and SHA-256 in the same workflow, and Dependabot doesn't follow it: for a newer
    version from the [PowerShell Gallery](https://www.powershellgallery.com/packages/PSScriptAnalyzer),
    download its package (`.nupkg`), take its SHA-256, and change `PSSA_VERSION` and
-   `PSSA_SHA256` together. New rules can find new warnings; an error fails the lint run.
+   `PSSA_SHA256` together,. New rules can find new warnings; an error fails the lint run.
    zizmor and Bandit are pinned in `.github/requirements-lint.in`: change the version there,
    then run the `uv pip compile` command in the header of `.github/requirements-lint.txt`. It
    writes the new versions and the SHA-256 of every package they need. actionlint is pinned in
@@ -118,7 +118,7 @@ old. Both point to `Get-Updates.py --discover --write`.
    *Pinned version* and *Last checked* columns in [DEPENDENCIES](DEPENDENCIES.md#the-inputs).
 2. Run a test build and the VM test until `RESULT: PASS`
    ([Reporting a test run](TESTING.md#reporting-a-test-run)).
-3. Add a line to `CHANGELOG.md`.
+3. Add a line to `docs/CHANGELOG.md`.
 
 ## New Windows feature release
 
@@ -261,7 +261,7 @@ A build asks nothing when you call `scripts\Build-Iso.ps1` directly: the questio
 
 ## Versions, breaking changes and releases
 
-The kit's version is `MAJOR.MINOR.PATCH` in `CHANGELOG.md`, and a release is a tag `v<version>`
+The kit's version is `MAJOR.MINOR.PATCH` in `docs/CHANGELOG.md`, and a release is a tag `v<version>`
 on a commit that passed the tests. While the version is `0.x`, a **minor** bump may break an
 adopter's files and a **patch** bump may not.
 
@@ -278,7 +278,7 @@ For a breaking change, in the same commit:
 
 1. Raise `schemaVersion` in the file whose shape changed (settings or profile), and make the
    error for the old shape name the new field ("`x` is now `y`").
-2. Add the change to `CHANGELOG.md` under a **Breaking** heading, with the one edit the adopter
+2. Add the change to `docs/CHANGELOG.md` under a **Breaking** heading, with the one edit the adopter
    makes.
 3. Keep reading the old work-folder or build-input layout for one release where that is
    possible (`scripts/Move-KitWork.ps1` is the pattern), and say so.
@@ -292,8 +292,9 @@ breaking.
    `legion-t5` and `generic` on the commit ([TESTING.md](TESTING.md)). Keep the build manifest
    of at least one of these tests: the release's evidence is made from it
    ([step 6 below](#publishing-a-release)).
-2. `CHANGELOG.md` gets a section `## <version>` with the date, what changed for the user, the
+2. `docs/CHANGELOG.md` gets a section `## <version>` with the date, what changed for the user, the
    Windows build and update numbers the pins give, and the breaking changes first.
+   Each fix names its regression test, or says why there is none (CONTRIBUTING, *The test policy*).
 3. Update the *Status* table in [TESTING.md](TESTING.md#status) if what is proven changed.
 4. Publish it ([below](#publishing-a-release)): the export goes to GitHub as a pull request, the
    signed tag `v<version>` is made on the merged commit, and the release notes come from the
@@ -383,20 +384,21 @@ for p in config payload profiles scripts $(git ls-tree --name-only <tag> | grep 
 
 ### Publishing a release
 
-Before the export, bring `ROADMAP.md` up to date from the issue milestones: move what this release
+Before the export, bring `docs/ROADMAP.md` up to date from the issue milestones: move what this release
 finished out of it, and say where the next items stand. It is the public view of the plan, so
 it says only what is decided, never a date.
 
 Each release is one commit on top of the public `main`, under the neutral name
-`W11Kit contributors`, landed through a pull request
+`W11Kit contributors`, signed with the release key, landed through a pull request
 ([DECISIONS](DECISIONS.md#one-public-commit-per-release-through-a-pull-request)). The version
 comes from `TAG` in `dev/Export-Public.sh`: raise it with the CHANGELOG section.
 
 1. Export the released commit: `bash dev/Export-Public.sh <empty folder> --final
    --author-email <address>`. It must end in `EXPORT OK`.
 2. Run the commands it prints. They clone the public repository, make a branch
-   `release/<version>` from its `main`, replace every file with the export, commit once, and
-   show the diff. Read the diff: it is the whole release. For each outside contributor in the
+   `release/<version>` from its `main`, replace every file with the export, commit once with
+   the release key (`git commit -S`, `gpg.format=ssh`; it asks for the key's passphrase), check
+   the signature with `verify-commit`, and show the diff. Read the diff: it is the whole release. For each outside contributor in the
    release, add a `Co-authored-by: Name <address>` line to that commit's message (the address
    they commit with, often their GitHub `noreply` address).
 3. Push the branch and open the pull request on GitHub. Its text is the CHANGELOG section, and it
@@ -404,7 +406,8 @@ comes from `TAG` in `dev/Export-Public.sh`: raise it with the CHANGELOG section.
    (Scorecard runs after the merge).
    Steps 4 to 7 are one script, run in that clone: `bash <kit>/dev/Land-Release.sh <version>
    --evidence <file>` (one `--evidence` per evidence file, at least one). It checks the commit,
-   lands it, signs and verifies the tag, pushes it, creates the draft release, waits until you
+   refuses a commit that does not verify against `config/release-signers`, lands it, signs and
+   verifies the tag, pushes it, creates the draft release, waits until you
    have published it and starts Scorecard. It asks before each step that can't be undone. Run it
    again after a stop: steps already done are checked and skipped.
 4. Land it as a **fast-forward**: `git push origin release/<version>:main`, with the `main`
@@ -415,9 +418,10 @@ comes from `TAG` in `dev/Export-Public.sh`: raise it with the CHANGELOG section.
    close the outside contributors' pull requests with a link to the release
    ([CONTRIBUTING](../../.github/CONTRIBUTING.md#how-an-accepted-pull-request-reaches-a-release)).
 5. On that commit: make the signed tag with the release key, check it with `verify-tag`,
-   and push the tag. GitHub shows it as **Verified** (the release key is a signing key of the
-   maintainer's account, and the tagger address, the export's `--author-email`, is one of that
-   account's verified addresses; its `noreply` address counts); anything else, stop and find out
+   and push the tag. GitHub shows the tag and the release commit as **Verified** (the release
+   key is a signing key of the maintainer's account, and the committer and tagger address, the
+   export's `--author-email`, is one of that account's verified addresses; its `noreply`
+   address counts); anything else, stop and find out
    why before the release. Only the
    maintainer can push tags: the `release tags` ruleset stops anyone else from creating a `v*`
    tag, and anyone from moving or deleting one.

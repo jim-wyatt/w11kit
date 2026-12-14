@@ -56,7 +56,7 @@ BINARY_OK=()
 TOP_HIDDEN_OK=(.github .gitattributes .gitignore)
 MAX_BYTES=1048576
 AUTHOR_NAME='W11Kit contributors'
-TAG='v0.1.2-beta'
+TAG='v0.1.3-beta'
 # The gitleaks release this script is checked with (docs/dev/MAINTAINING.md, "The public export")
 GITLEAKS_PIN='8.30.1'
 
@@ -417,8 +417,8 @@ EOF
 cat <<EOF
 
 To publish it as one commit on top of the public main, through a pull request (author and
-committer '$AUTHOR_NAME', no personal name, no local time zone; docs/dev/MAINTAINING.md,
-"Publishing a release"):
+committer '$AUTHOR_NAME', no personal name, no local time zone, signed with the release key;
+docs/dev/MAINTAINING.md, "Publishing a release"):
 
   git clone $url $q.public
   cd $q.public
@@ -427,17 +427,19 @@ committer '$AUTHOR_NAME', no personal name, no local time zone; docs/dev/MAINTAI
   cp -a $q/. .
   git add -A
   # Outside contributors in this release: add  -m 'Co-authored-by: Name <address>'  for each
-  TZ=UTC GIT_AUTHOR_NAME='$AUTHOR_NAME' GIT_AUTHOR_EMAIL='$mail' GIT_COMMITTER_NAME='$AUTHOR_NAME' GIT_COMMITTER_EMAIL='$mail' git -c commit.gpgsign=false commit -m 'W11Kit ${TAG#v}'
+  TZ=UTC GIT_AUTHOR_NAME='$AUTHOR_NAME' GIT_AUTHOR_EMAIL='$mail' GIT_COMMITTER_NAME='$AUTHOR_NAME' GIT_COMMITTER_EMAIL='$mail' git -c gpg.format=ssh -c user.signingkey=\$HOME/.ssh/w11kit-release commit -S -m 'W11Kit ${TAG#v}'
   git log -2 --format='%an <%ae> | %cn <%ce> | %ad'   # check: the neutral name on the new commit
+  git -c gpg.ssh.allowedSignersFile=config/release-signers verify-commit HEAD   # check: signed by the release key
   git diff --stat origin/main                        # the whole release: read it
   git push -u origin release/${TAG#v}
 
-Then open the pull request on GitHub and wait for its checks. After that, dev/Land-Release.sh
-${TAG#v} --evidence <file> (run in that clone) does the steps below with their checks, and asks
+The commit command asks for the release key's passphrase. Then open the pull request on GitHub
+and wait for its checks. After that, dev/Land-Release.sh ${TAG#v} --evidence <file> (run in that
+clone; it refuses a commit that does not verify) does the steps below with their checks, and asks
 before each one that can't be undone. By hand: don't press a merge button: it
 would write a new commit under your account. Land the reviewed commit itself, as a fast-forward
 (the main ruleset's bypass; GitHub then marks the pull request merged), and check that main is
-that commit:
+that commit (the check above must have passed):
 
   git push origin release/${TAG#v}:main
   git fetch origin && [ "\$(git rev-parse origin/main)" = "\$(git rev-parse HEAD)" ] && echo 'main is the reviewed commit'

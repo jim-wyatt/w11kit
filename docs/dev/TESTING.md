@@ -278,7 +278,8 @@ build and the harvest run: change both together.
 same checks on every push and pull request, on GitHub's own runners:
 
 - a Windows job: the PowerShell 5.1 parse, the updater test (`dev/Test-KitUpdate.ps1`),
-  [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer) (Microsoft's PowerShell
+  [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer) (run by
+  `dev/Invoke-PSScriptAnalyzer.ps1`, which a second lint workflow calls too; Microsoft's PowerShell
   analyzer: an error-level finding, such as a plain-text password, fails the run, and so does a
   warning beyond the reviewed ones in `dev/pssa-known-warnings.txt`; style rules the kit breaks
   on purpose, like `Write-Host`, are left out), the JSON files
