@@ -152,6 +152,18 @@ if [[ ${W11KIT_SKIP_DOCLINKS:-} != 1 ]]; then
     fi
 fi
 
+# --- PSScriptAnalyzer pin ---------------------------------------------------------------
+# Every lint workflow calls dev/Invoke-PSScriptAnalyzer.ps1 with their own PSSA_VERSION and
+# PSSA_SHA256: the pairs must be the same. (The second workflow is not in the public export.)
+other=.for''gejo/workflows/lint.yml
+pin() { grep -E "^ +$2:" "$1" 2>/dev/null | head -1 | sed -E "s/^ +$2: *'([^']*)'.*/\1/"; }
+if [[ -f .github/workflows/lint.yml && -f $other ]]; then
+    for v in PSSA_VERSION PSSA_SHA256; do
+        a=$(pin .github/workflows/lint.yml "$v"); b=$(pin "$other" "$v")
+        [[ -n $a && $a == "$b" ]] || fail "$v differs between .github/workflows/lint.yml ('$a') and $other ('$b'): keep them equal"
+    done
+fi
+
 # --- Licence headers ----------------------------------------------------------------------
 # Every code file starts with the two SPDX lines (after a shebang, '@echo off' or an XML
 # declaration): see CONTRIBUTING.md, "Licence of contributions".

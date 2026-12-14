@@ -70,7 +70,7 @@ it.
 **Sharing it** helps the next person with the same model. Add a `README.md` next to it with what
 they need to know (BIOS keys and menu names, licence, driver notes), as
 [profiles/legion-t5/README.md](../../profiles/legion-t5/README.md) does, and see
-[Contributing a hardware profile](../../CONTRIBUTING.md#contributing-a-hardware-profile).
+[Contributing a hardware profile](../../.github/CONTRIBUTING.md#contributing-a-hardware-profile).
 
 ## Fields
 

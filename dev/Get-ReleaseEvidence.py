@@ -3,7 +3,11 @@
 # SPDX-FileCopyrightText: 2026 The W11Kit contributors
 """Writes the test evidence of one passed VM test, for a release's assets:
 
-    python3 dev/Get-ReleaseEvidence.py <results folder> --release 0.1.1-beta [--commit <sha>] [--out <file>]
+    python3 dev/Get-ReleaseEvidence.py <results folder> [--release 0.1.1-beta] [--commit <sha>] [--out <file>]
+
+Without --release the file says "no version yet" and names the image-input hash: that is what a
+CI run writes after a pass (the version isn't known then); a release may attach it as it is, or
+the maintainer runs this again with --release to put the version in the title.
 
 <results folder> holds one test's RESULT and vmtest.log (a CI run's C:\\W11Kit\\work\\ci\\<run>,
 or the files of a test by hand); the build manifest is found next to the ISO named in RESULT,
@@ -12,8 +16,16 @@ or in the results folder under that ISO's name (a test cycle keeps it there), or
 files, the security baselines (with their SHA-256), the image checks and the VM test's own
 summary, as Test-IsoInHyperV.ps1 printed it.
 
-Refused: a test that did not pass, and a test of any commit but the one being released (the
-manifest's kitRevision against --commit, by default the commit this kit folder is on).
+Refused: a test that did not pass, and a test of a commit whose image inputs differ from the
+release commit's. Image inputs: config, payload, profiles, scripts and the launchers (*.cmd);
+their hash (--image-hash, below) is the same for any two commits that changed only docs, dev
+tools, CI files or the like, so a test stays valid across them. The tested commit is the
+manifest's kitRevision; a build with no commit in it is refused. The release commit is --commit,
+by default the commit this kit folder is on.
+
+    python3 dev/Get-ReleaseEvidence.py --image-hash <commit> [--repo <folder>]
+
+prints the image-input hash of a commit (also used by dev/Publish-Next.sh).
 
 Only fields on an allow-list are copied. The manifest also holds what is never published (the
 renamed built-in accounts, the account names, the computer name, local paths, the commit): the
@@ -22,13 +34,52 @@ deny-list (private/export-denylist.txt, when the folder is there) appears in it.
 docs/dev/MAINTAINING.md, "Publishing a release".
 """
 import argparse
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
 KIT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+IMAGE_DIRS = ('config', 'payload', 'profiles', 'scripts')
+
+
+def git(repo, *args):
+    """Output of a git command in repo; ValueError when git fails."""
+    r = subprocess.run(['git', '-C', repo] + list(args), capture_output=True, text=True)  # nosec B607
+    if r.returncode != 0:
+        raise ValueError('git %s failed: %s' % (' '.join(args[:2]), r.stderr.strip()))
+    return r.stdout
+
+
+def image_lines(commit, repo=KIT):
+    """The text the image-input hash is made of: '<git object id> <path>' per line, for the
+    trees config, payload, profiles, scripts and every top-level *.cmd file, sorted by path."""
+    top = git(repo, 'ls-tree', commit).splitlines()   # '<mode> <type> <oid>\t<name>'
+    found = {}
+    for l in top:
+        meta, name = l.split('\t', 1)
+        oid = meta.split()[2]
+        if name in IMAGE_DIRS or name.endswith('.cmd'):
+            found[name] = oid
+    missing = [d for d in IMAGE_DIRS if d not in found]
+    if missing:
+        raise ValueError('commit %s has no %s' % (commit[:12], ', '.join(missing)))
+    return ''.join('%s %s\n' % (found[n], n) for n in sorted(found))
+
+
+# The recompute recipe, for the evidence file and the docs (<tag> is the release tag)
+RECIPE = ("for p in config payload profiles scripts $(git ls-tree --name-only <tag> | grep '[.]cmd$'); "
+          "do echo \"$(git rev-parse <tag>:$p) $p\"; done | LC_ALL=C sort -k2,2 | sha256sum")
+
+
+def image_hash(commit, repo=KIT):
+    """SHA-256 of image_lines(commit); RECIPE recomputes it with plain git."""
+    return hashlib.sha256(image_lines(commit, repo).encode('utf-8')).hexdigest()
 
 
 def wsl_path(p):
@@ -90,8 +141,9 @@ def secrets_of(manifest):
 
 
 def kit_hash(manifest):
-    """The commit in kitRevision ('build-... (git 0123abc)'), or None."""
-    m = re.search(r'\bgit ([0-9a-f]{7,40})\b', str(manifest.get('kitRevision', '')))
+    """The commit in kitRevision, exactly as Build-Iso.ps1 forms it ('build-<stamp> (git 0123abc)'),
+    or None: any other suffix (a dirty marker, say) or no commit is not a known commit."""
+    m = re.fullmatch(r'build-\S+ \(git ([0-9a-f]{7,40})\)', str(manifest.get('kitRevision', '')))
     return m.group(1) if m else None
 
 
@@ -114,6 +166,7 @@ def denied(text, deny_file, allow_file=None):
     hits = []
     with open(deny_file, encoding='utf-8') as f:
         lines = f.read().split('\n')
+    have_grep = shutil.which('grep') is not None   # the build PC (Windows) has none on its PATH
     for n, line in enumerate(lines, 1):
         line = line.rstrip('\r\n')
         if not line.strip() or line.startswith('#'):
@@ -121,8 +174,17 @@ def denied(text, deny_file, allow_file=None):
         opt, pat = ['-i'], line
         if line.startswith('CASE:'):
             opt, pat = [], line[5:]
-        r = subprocess.run(['grep', '-q', '-E'] + opt + ['-e', pat], input=text, text=True)
-        if r.returncode == 0:
+        if have_grep:
+            hit = subprocess.run(['grep', '-q', '-E'] + opt + ['-e', pat], input=text, text=True).returncode == 0  # nosec B603 B607
+        else:
+            # Python's re for grep -E, line by line like grep. A pattern it can't read is a hit:
+            # the check fails closed
+            try:
+                rx = re.compile(pat, re.I if opt else 0)
+                hit = any(rx.search(t) for t in text.split('\n'))
+            except re.error:
+                hit = True
+        if hit:
             hits.append('deny-list line %d' % n)   # the number, never the pattern
     return hits
 
@@ -137,23 +199,35 @@ def check(text, secrets, deny_file=None, allow_file=None):
     return problems
 
 
-def check_commit(manifest, commit):
-    """The test must be of the commit being released (empty: it is)."""
+def check_commit(manifest, commit, repo=KIT):
+    """The test must be of a commit with the release commit's image inputs (empty: it is).
+    Returns the refusal text otherwise."""
     h = kit_hash(manifest)
     if not h:
-        return 'the manifest names no commit (kitRevision %r)' % manifest.get('kitRevision')
-    if not commit or not commit.lower().startswith(h.lower()):
-        return 'the test is of commit %s, not of %s, the commit being released' % (h, (commit or '?')[:12])
+        return 'the manifest names no commit (kitRevision %r): a build with no git commit, or an unknown one, proves nothing' % manifest.get('kitRevision')
+    if not commit:
+        return 'no release commit'
+    try:
+        tested = git(repo, 'rev-parse', '--verify', '--quiet', h + '^{commit}').strip()
+        released = git(repo, 'rev-parse', '--verify', commit + '^{commit}').strip()
+        a, b = image_hash(tested, repo), image_hash(released, repo)
+    except ValueError as e:
+        return 'cannot compare the tested commit %s with %s: %s' % (h, commit[:12], e)
+    if a != b:
+        return ('the image inputs of the tested commit %s (%s) differ from those of the release commit %s (%s)'
+                % (h, a[:12], released[:12], b[:12]))
     return ''
 
 
-def evidence(release, result, log, manifest):
+def evidence(release, result, log, manifest, image=None):
     passed = [l for l in result.split('\n') if l.startswith('RESULT:')]
     if passed != ['RESULT: PASS']:
         raise ValueError('RESULT says %s, not one RESULT: PASS' % (passed or 'nothing'))
     profile = manifest.get('profile', '?')
-    finished = next((l.split(' ', 1)[1] for l in result.split('\n') if l.startswith('finished ')), '?')
-    md = ['# W11Kit %s: VM test evidence, profile `%s`' % (release, profile), '',
+    # A CI run writes this file before its RESULT has a 'finished' line: its 'started' day then
+    finished = next((l.split(' ', 1)[1] for w in ('finished ', 'started ') for l in result.split('\n') if l.startswith(w)), '?')
+    title = 'W11Kit %s' % release if release else 'W11Kit (no version yet; image inputs %s)' % (image or '?')[:12]
+    md = ['# %s: VM test evidence, profile `%s`' % (title, profile), '',
           'A build of the kit and its unattended install in a Hyper-V VM (Secure Boot, TPM), graded',
           'against `config/vm-expected.json`. How the test works: docs/dev/TESTING.md.', '',
           '| | |', '|---|---|',
@@ -164,9 +238,17 @@ def evidence(release, result, log, manifest):
           '| Source ISO SHA-256 | `%s` |' % manifest.get('sourceIsoSha256', '?'),
           '| ISO boot manager | %s |' % manifest.get('bootManagerVersion', '?'),
           '| Built | %s |' % str(manifest.get('built', '?'))[:10],
-          '| Tested | %s |' % finished[:10], '',
-          '## Update files', '']
+          '| Tested | %s |' % finished[:10]]
+    if image:
+        md += ['| Image-input hash | `%s` |' % image]
+    md += ['', '## Update files', '']
     md += ['- `%s`' % u for u in manifest.get('updates', [])]
+    if image:
+        md += ['', '## Image inputs', '',
+               'The test counts for any commit with this hash: the git object ids of `config`,',
+               '`payload`, `profiles`, `scripts` and each top-level `*.cmd` file, one line',
+               '`<id> <path>` each, sorted by path, then SHA-256. Recompute it from the release',
+               'tag with plain git (`<tag>` is the release tag):', '', '```', RECIPE, '```']
     md += ['', '## Security baselines', '']
     md += ['- %s' % b for b in manifest.get('securityBaselines', [])]
     md += ['', '## Image checks', '',
@@ -197,12 +279,22 @@ def find_manifest(results, result):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    ap.add_argument('results')
-    ap.add_argument('--release', required=True, help='the release version, e.g. 0.1.1-beta')
+    ap.add_argument('results', nargs='?')
+    ap.add_argument('--image-hash', metavar='COMMIT', help='print the image-input hash of COMMIT and stop')
+    ap.add_argument('--repo', default=KIT, help='the git folder for --image-hash and the commit check (default: this kit)')
+    ap.add_argument('--release', help='the release version, e.g. 0.1.1-beta (default: none: the title says no version yet)')
     ap.add_argument('--manifest', help='the build manifest (default: next to the ISO in RESULT, else that ISO\'s manifest in the results folder)')
     ap.add_argument('--commit', help='the commit being released (default: this kit folder\'s HEAD)')
     ap.add_argument('--out', help='output file (default: evidence-<profile>.md here)')
     a = ap.parse_args()
+    if a.image_hash:
+        try:
+            print(image_hash(a.image_hash, a.repo))
+        except ValueError as e:
+            sys.exit('IMAGE HASH FAILED: %s' % e)
+        return
+    if not a.results:
+        ap.error('the results folder is needed')
     result = read_text(os.path.join(a.results, 'RESULT'))
     log = read_text(os.path.join(a.results, 'vmtest.log'))
     mpath = a.manifest or find_manifest(a.results, result)
@@ -214,11 +306,12 @@ def main():
     if not commit:   # Bandit B607 (git from PATH): a maintainer's PC
         r = subprocess.run(['git', '-C', KIT, 'rev-parse', 'HEAD'], capture_output=True, text=True)  # nosec B607
         commit = r.stdout.strip() if r.returncode == 0 else ''
-    wrong = check_commit(manifest, commit)
+    wrong = check_commit(manifest, commit, a.repo)
     if wrong:
         sys.exit('EVIDENCE REFUSED: %s' % wrong)
     try:
-        text = evidence(a.release, result, log, manifest)
+        released = git(a.repo, 'rev-parse', '--verify', commit + '^{commit}').strip()
+        text = evidence(a.release, result, log, manifest, image_hash(released, a.repo))
     except ValueError as e:
         sys.exit('EVIDENCE REFUSED: %s' % e)
     problems = check(text, secrets_of(manifest), os.path.join(KIT, 'private', 'export-denylist.txt'),

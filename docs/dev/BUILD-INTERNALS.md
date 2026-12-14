@@ -425,7 +425,7 @@ scripts/   what a user's build runs: Prepare-BuildPc, Install-BuildTools, New-Ha
            KitProfile, KitSettings, Invoke-DriverHarvest, New-DriverInventory, Build-Iso,
            Set-KitRegistry, Test-OfflineImage, Test-IsoInHyperV, Get-Updates.py,
            Get-Baselines.py, Get-Installers.py, Import-Baseline.py, kitfetch.py,
-           Restore-BuildInputs, KitAcl, Invoke-KitLauncher
+           Restore-BuildInputs, KitAcl, Invoke-KitLauncher, Invoke-CiJobStart (a CI job's start)
 payload/   what the image carries in C:\ProgramData\W11Kit: PostInstall, Apply-Policy,
            Merge-AuditPolicy, New-AdminBrowserPolicy, Test-InstalledPc (the validator),
            Enable-BitLockerLocal, their two launchers, Sysmon-Config.xml

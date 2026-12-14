@@ -55,7 +55,9 @@ param(
     [int]$TimeoutMinutes = 120,
     [switch]$KeepVm,
     # Keep the VM's disk after a PASSED test too (a failed test's disk is always kept)
-    [switch]$KeepDisk
+    [switch]$KeepDisk,
+    # How long to wait for memory when Hyper-V can't start the VM for lack of it (0x800705AA)
+    [int]$StartRetryMinutes = 5
 )
 
 $ErrorActionPreference = 'Stop'
@@ -330,8 +332,10 @@ try {
     # --- 2. VM ------------------------------------------------------------------------
     # The Default Switch by its fixed Id (its name can be localized); none = no network
     $vmSwitch = Get-VMSwitch -ErrorAction SilentlyContinue | Where-Object { "$($_.Id)" -eq 'c08cb7b8-9b3c-408e-8e30-5e16a3aeb444' -or $_.Name -eq 'Default Switch' } | Select-Object -First 1
-    Log "Creating VM $VmName (Gen 2, Secure Boot, vTPM, 4 vCPU, 6 GB, 80 GB, $(if ($vmSwitch) { "switch '$($vmSwitch.Name)'" } else { 'NO network: Default Switch not found' }))"
-    $newVm = @{ Name = $VmName; Generation = 2; MemoryStartupBytes = 6GB; NewVHDPath = $vhd; NewVHDSizeBytes = 80GB }
+    # The VM's memory. scripts\Invoke-CiJobStart.ps1 reads this line (its memory check at the start of a CI job).
+    $vmMemoryGB = 6
+    Log "Creating VM $VmName (Gen 2, Secure Boot, vTPM, 4 vCPU, $vmMemoryGB GB, 80 GB, $(if ($vmSwitch) { "switch '$($vmSwitch.Name)'" } else { 'NO network: Default Switch not found' }))"
+    $newVm = @{ Name = $VmName; Generation = 2; MemoryStartupBytes = ([int64]$vmMemoryGB * 1GB); NewVHDPath = $vhd; NewVHDSizeBytes = 80GB }
     if ($vmSwitch) { $newVm.SwitchName = $vmSwitch.Name }
     New-VM @newVm | Out-Null
     Set-VM -Name $VmName -ProcessorCount 4 -StaticMemory -CheckpointType Disabled -AutomaticCheckpointsEnabled $false -AutomaticStartAction Nothing
@@ -369,7 +373,25 @@ try {
     function Get-Heartbeat { Get-VMIntegrationService -VMName $VmName | Where-Object { "$($_.Id)" -match $icIds[0] -or $_.Name -match 'Heartbeat' } | Select-Object -First 1 }
 
     # --- 3. Install and wait -------------------------------------------------------------
-    Start-VM -Name $VmName
+    # Hyper-V reserves the VM's memory when it starts. Without enough free memory it fails with
+    # "Unable to allocate 6144 MB of RAM ... (0x800705AA)" (ERROR_NO_SYSTEM_RESOURCES). Windows
+    # frees memory again (WSL, a closing program), so wait and try again before giving up.
+    $startUntil = (Get-Date).AddMinutes($StartRetryMinutes)
+    $startTry = 0
+    while ($true) {
+        $startTry++
+        try { Start-VM -Name $VmName -ErrorAction Stop; break }
+        catch {
+            $startError = $_.Exception.Message
+            if ($startError -notmatch '0x800705AA') { throw }
+            $availGB = try { [math]::Round((Get-CimInstance -ClassName Win32_PerfFormattedData_PerfOS_Memory -ErrorAction Stop).AvailableMBytes / 1024, 1) } catch { '?' }
+            if ((Get-Date) -ge $startUntil) {
+                throw "The VM could not start: Windows has too little free memory for its $vmMemoryGB GB (0x800705AA), also after waiting $StartRetryMinutes minutes ($startTry tries; $availGB GB available). Close big programs, or run 'wsl --shutdown' in a terminal on this PC, and test again."
+            }
+            Log "VM did not start: too little free memory for $vmMemoryGB GB (0x800705AA; $availGB GB available). Waiting 30 seconds, then trying again (until $($startUntil.ToString('HH:mm:ss')))"
+            Start-Sleep -Seconds 30
+        }
+    }
     Log 'VM started: Windows Setup is running (unattended)'
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
     $lastUp = 0; $reboots = 0; $ejected = $false; $done = $null; $doneAt = $null; $rebootAfterDone = $false; $restart3At = $null; $bootWaitFrom = $null

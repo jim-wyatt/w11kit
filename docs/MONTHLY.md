@@ -25,7 +25,7 @@ Steps 1 to 4 look after the PC you use. Step 5 makes the next ISO.
 
 Copy what matters to an external drive, then **unplug it**. Ransomware and a problem with an
 online account can't reach a drive in a drawer.
-([What a lost disk would cost](../SECURITY.md#threat-model-what-is-left-open-and-what-closes-it))
+([What a lost disk would cost](../.github/SECURITY.md#threat-model-what-is-left-open-and-what-closes-it))
 
 Copy:
 

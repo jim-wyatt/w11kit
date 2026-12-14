@@ -218,7 +218,7 @@ and at most once, in this order. The build itself (`scripts\Build-Iso.ps1`) asks
 | # | Question | When | If you say no |
 |---|---|---|---|
 | 1 | The UAC prompt | Always | Nothing runs |
-| 2 | `Update the kit to its newest signed release first? [y/N]` | The kit is a Git clone and Git is installed | The kit stays as it is (the default: press Enter). With `y`: the newest release, only if it is signed by a key in the kit's own `config\release-signers` and contains the kit's current version ([verifying a release](../../SECURITY.md#verifying-a-release)); then `Run-Build.cmd` stops, to be started again on the new release |
+| 2 | `Update the kit to its newest signed release first? [y/N]` | The kit is a Git clone and Git is installed | The kit stays as it is (the default: press Enter). With `y`: the newest release, only if it is signed by a key in the kit's own `config\release-signers` and contains the kit's current version ([verifying a release](../../.github/SECURITY.md#verifying-a-release)); then `Run-Build.cmd` stops, to be started again on the new release |
 | 3 | `Build with these old updates anyway? [y/N]` | The list in `config\updates.json` is older than 70 days | `Stopped: nothing was built.` (the default), so you can update the kit |
 | 4 | `Install them now? [Y/n]` | Git, Python or the ADK tools are missing | The build starts; preflight says what it still needs |
 | 5 | `Download this month's Windows updates (~5 GB), Microsoft's security baselines (~2 MB) and the Git and Python installers (~100 MB) now? [Y/n]` | A pinned file isn't in the work folder. The question names only what is missing | The build starts; preflight says what is missing |
@@ -325,6 +325,9 @@ What the kit checks before it starts:
 - `Run-VmTest.cmd`: twice the ISO's contents without build inputs, plus 30 GB. That is about
   **50 GB**.
 
+A CI job on a build PC needs **100 GB** free on the work folder's drive, after it has removed old
+files ([CI](../dev/CI.md#what-a-job-checks-and-cleans-at-its-start)).
+
 Not enough room on `C:`? Use `-WorkRoot` on a bigger drive. To get space back afterwards:
 [Freeing space](../TROUBLESHOOTING.md#freeing-space).
 
@@ -386,6 +389,7 @@ Options, typed after `C:\W11Kit\Run-VmTest.cmd` in a Command Prompt:
 | `-KeepVm` | Off | Leave the virtual machine in Hyper-V Manager to look at |
 | `-KeepDisk` | Off | Keep the VM's disk after a PASS. After a FAIL it is always kept |
 | `-TimeoutMinutes <n>` | 120 | Give up after this long |
+| `-StartRetryMinutes <n>` | 5 | When Hyper-V can't start the VM for lack of free memory (`0x800705AA`), try again every 30 seconds for this long before failing |
 | `-VmName <name>` | `W11Kit-ISO-Test` | The virtual machine's name. An old one of that name is removed first |
 | `-WorkRoot <folder>` | `C:\W11Kit\work` | The work folder, as for the build |
 | `-WorkDir <folder>` | `C:\W11Kit\work\vmtest` | Where the test keeps its files and results |

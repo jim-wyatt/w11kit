@@ -176,15 +176,15 @@ Open a **new** Command Prompt as administrator (a new one finds the Git you just
 run:
 
 ```
-git clone --branch v0.1.2-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
-git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.2-beta
+git clone --branch v0.1.3-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
+git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.3-beta
 ```
 
-The first line downloads the release `v0.1.2-beta` (the project page lists newer ones: use the
+The first line downloads the release `v0.1.3-beta` (the project page lists newer ones: use the
 newest). **You'll see** a few lines ending with `done.` The second checks the release's signature:
 it prints `Good "git" signature for w11kit-release` and a fingerprint, which must be one of the two
-in [SECURITY.md](../SECURITY.md#verifying-a-release) on the project's page. Anything else: stop, don't
-run anything from the folder, and [report it](../SECURITY.md#reporting-a-vulnerability). Then go on
+in [SECURITY.md](../.github/SECURITY.md#verifying-a-release) on the project's page. Anything else: stop, don't
+run anything from the folder, and [report it](../.github/SECURITY.md#reporting-a-vulnerability). Then go on
 to [step 3](#step-3-prepare-the-pc).
 
 **Why as administrator?** The kit decides what goes into your new Windows, so only an
@@ -249,13 +249,13 @@ any key to continue*.
    administrator), so that it finds Git, and run:
 
    ```
-   git clone --branch v0.1.2-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
-   git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.2-beta
+   git clone --branch v0.1.3-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
+   git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.3-beta
    ```
 
    The second line checks the signature, as in [step 2](#download-and-check-the-kit). If it
    isn't good, stop: the ZIP's scripts have already run as administrator, so
-   [report it](../SECURITY.md#reporting-a-vulnerability) and don't build from either folder.
+   [report it](../.github/SECURITY.md#reporting-a-vulnerability) and don't build from either folder.
 
    From now on, use `C:\W11Kit`. You can delete `C:\W11Kit-download`; Windows asks for
    administrator approval, because the kit made a locked `work` folder inside it.
@@ -927,7 +927,7 @@ and try again. More: [BitLocker problems](TROUBLESHOOTING.md#bitlocker).
 
 BitLocker here uses the TPM only, with no PIN at start-up, so the PC can start by itself. Why,
 and how to add a PIN: [BitLocker](reference/CONFIGURATION.md#bitlocker). What that leaves open:
-[threat model](../SECURITY.md#threat-model-what-is-left-open-and-what-closes-it).
+[threat model](../.github/SECURITY.md#threat-model-what-is-left-open-and-what-closes-it).
 
 ## Done
 

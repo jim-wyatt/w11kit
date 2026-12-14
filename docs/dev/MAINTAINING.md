@@ -98,7 +98,7 @@ old. Both point to `Get-Updates.py --discover --write`.
    version and SHA-256 in the same workflow, and Dependabot doesn't follow it: for a newer
    version from the [PowerShell Gallery](https://www.powershellgallery.com/packages/PSScriptAnalyzer),
    download its package (`.nupkg`), take its SHA-256, and change `PSSA_VERSION` and
-   `PSSA_SHA256` together. New rules can find new warnings; an error fails the lint run.
+   `PSSA_SHA256` together,. New rules can find new warnings; an error fails the lint run.
    zizmor and Bandit are pinned in `.github/requirements-lint.in`: change the version there,
    then run the `uv pip compile` command in the header of `.github/requirements-lint.txt`. It
    writes the new versions and the SHA-256 of every package they need. actionlint is pinned in
@@ -118,7 +118,7 @@ old. Both point to `Get-Updates.py --discover --write`.
    *Pinned version* and *Last checked* columns in [DEPENDENCIES](DEPENDENCIES.md#the-inputs).
 2. Run a test build and the VM test until `RESULT: PASS`
    ([Reporting a test run](TESTING.md#reporting-a-test-run)).
-3. Add a line to `CHANGELOG.md`.
+3. Add a line to `docs/CHANGELOG.md`.
 
 ## New Windows feature release
 
@@ -261,7 +261,7 @@ A build asks nothing when you call `scripts\Build-Iso.ps1` directly: the questio
 
 ## Versions, breaking changes and releases
 
-The kit's version is `MAJOR.MINOR.PATCH` in `CHANGELOG.md`, and a release is a tag `v<version>`
+The kit's version is `MAJOR.MINOR.PATCH` in `docs/CHANGELOG.md`, and a release is a tag `v<version>`
 on a commit that passed the tests. While the version is `0.x`, a **minor** bump may break an
 adopter's files and a **patch** bump may not.
 
@@ -278,7 +278,7 @@ For a breaking change, in the same commit:
 
 1. Raise `schemaVersion` in the file whose shape changed (settings or profile), and make the
    error for the old shape name the new field ("`x` is now `y`").
-2. Add the change to `CHANGELOG.md` under a **Breaking** heading, with the one edit the adopter
+2. Add the change to `docs/CHANGELOG.md` under a **Breaking** heading, with the one edit the adopter
    makes.
 3. Keep reading the old work-folder or build-input layout for one release where that is
    possible (`scripts/Move-KitWork.ps1` is the pattern), and say so.
@@ -292,8 +292,9 @@ breaking.
    `legion-t5` and `generic` on the commit ([TESTING.md](TESTING.md)). Keep the build manifest
    of at least one of these tests: the release's evidence is made from it
    ([step 6 below](#publishing-a-release)).
-2. `CHANGELOG.md` gets a section `## <version>` with the date, what changed for the user, the
+2. `docs/CHANGELOG.md` gets a section `## <version>` with the date, what changed for the user, the
    Windows build and update numbers the pins give, and the breaking changes first.
+   Each fix names its regression test, or says why there is none (CONTRIBUTING, *The test policy*).
 3. Update the *Status* table in [TESTING.md](TESTING.md#status) if what is proven changed.
 4. Publish it ([below](#publishing-a-release)): the export goes to GitHub as a pull request, the
    signed tag `v<version>` is made on the merged commit, and the release notes come from the
@@ -364,22 +365,40 @@ When it passes, it prints the commands that publish the release, and does not ru
 interim version on the branch `next` is published by `dev/Publish-Next.sh`, which runs the export
 itself ([below](#publishing-an-interim-version)).
 
+### The image-input hash
+
+A test of one commit proves another when the two build the same image. The *image-input hash* of a
+commit is the SHA-256 of these lines, one per path, sorted by path: `<git object id> <path>` for
+`config`, `payload`, `profiles`, `scripts` and each top-level `*.cmd` file. A change to the docs,
+`dev/`, the CI files or the README does not change it; a change to anything the image is built
+from does. The build manifest names the built commit (`kitRevision`), and the hash is computed
+from that commit, never typed in. `python3 dev/Get-ReleaseEvidence.py --image-hash <commit>` prints
+it; `dev/Publish-Next.sh` and the release evidence use that one function.
+
+The tree ids are the same in the working repository and in the public tag, so anyone can
+recompute the hash from the tag with plain git (`<tag>` is the release tag):
+
+```bash
+for p in config payload profiles scripts $(git ls-tree --name-only <tag> | grep '[.]cmd$'); do echo "$(git rev-parse <tag>:$p) $p"; done | LC_ALL=C sort -k2,2 | sha256sum
+```
+
 ### Publishing a release
 
-Before the export, bring `ROADMAP.md` up to date from the issue milestones: move what this release
+Before the export, bring `docs/ROADMAP.md` up to date from the issue milestones: move what this release
 finished out of it, and say where the next items stand. It is the public view of the plan, so
 it says only what is decided, never a date.
 
 Each release is one commit on top of the public `main`, under the neutral name
-`W11Kit contributors`, landed through a pull request
+`W11Kit contributors`, signed with the release key, landed through a pull request
 ([DECISIONS](DECISIONS.md#one-public-commit-per-release-through-a-pull-request)). The version
 comes from `TAG` in `dev/Export-Public.sh`: raise it with the CHANGELOG section.
 
 1. Export the released commit: `bash dev/Export-Public.sh <empty folder> --final
    --author-email <address>`. It must end in `EXPORT OK`.
 2. Run the commands it prints. They clone the public repository, make a branch
-   `release/<version>` from its `main`, replace every file with the export, commit once, and
-   show the diff. Read the diff: it is the whole release. For each outside contributor in the
+   `release/<version>` from its `main`, replace every file with the export, commit once with
+   the release key (`git commit -S`, `gpg.format=ssh`; it asks for the key's passphrase), check
+   the signature with `verify-commit`, and show the diff. Read the diff: it is the whole release. For each outside contributor in the
    release, add a `Co-authored-by: Name <address>` line to that commit's message (the address
    they commit with, often their GitHub `noreply` address).
 3. Push the branch and open the pull request on GitHub. Its text is the CHANGELOG section, and it
@@ -387,7 +406,8 @@ comes from `TAG` in `dev/Export-Public.sh`: raise it with the CHANGELOG section.
    (Scorecard runs after the merge).
    Steps 4 to 7 are one script, run in that clone: `bash <kit>/dev/Land-Release.sh <version>
    --evidence <file>` (one `--evidence` per evidence file, at least one). It checks the commit,
-   lands it, signs and verifies the tag, pushes it, creates the draft release, waits until you
+   refuses a commit that does not verify against `config/release-signers`, lands it, signs and
+   verifies the tag, pushes it, creates the draft release, waits until you
    have published it and starts Scorecard. It asks before each step that can't be undone. Run it
    again after a stop: steps already done are checked and skipped.
 4. Land it as a **fast-forward**: `git push origin release/<version>:main`, with the `main`
@@ -396,23 +416,30 @@ comes from `TAG` in `dev/Export-Public.sh`: raise it with the CHANGELOG section.
    neutral name would not be what lands. GitHub marks the pull request merged when its commit
    reaches `main`. Check that `origin/main` is the reviewed commit (the printed command), then
    close the outside contributors' pull requests with a link to the release
-   ([CONTRIBUTING](../../CONTRIBUTING.md#how-an-accepted-pull-request-reaches-a-release)).
+   ([CONTRIBUTING](../../.github/CONTRIBUTING.md#how-an-accepted-pull-request-reaches-a-release)).
 5. On that commit: make the signed tag with the release key, check it with `verify-tag`,
-   and push the tag. GitHub shows it as **Verified** (the release key is a signing key of the
-   maintainer's account, and the tagger address, the export's `--author-email`, is one of that
-   account's verified addresses; its `noreply` address counts); anything else, stop and find out
+   and push the tag. GitHub shows the tag and the release commit as **Verified** (the release
+   key is a signing key of the maintainer's account, and the committer and tagger address, the
+   export's `--author-email`, is one of that account's verified addresses; its `noreply`
+   address counts); anything else, stop and find out
    why before the release. Only the
    maintainer can push tags: the `release tags` ruleset stops anyone else from creating a `v*`
    tag, and anyone from moving or deleting one.
 6. Create the GitHub release as a **draft** from the tag, with the CHANGELOG section as its notes.
-   Attach the test evidence: `python3 dev/Get-ReleaseEvidence.py <results folder of the passed
-   test> --release <version>` writes `evidence-<profile>.md` (the result, the Windows build, the
+   Attach the test evidence. Each passed CI run already wrote `evidence-<profile>.md` in its
+   results folder (with the image-input hash and no version: the version isn't known then), and
+   `Land-Release.sh --evidence` takes that file as it is. To put the version in the title, run
+   `python3 dev/Get-ReleaseEvidence.py <results folder of the passed
+   test> --release <version>`, which writes `evidence-<profile>.md` (the result, the Windows build, the
    update files, the baselines with their SHA-256, the image checks and the VM test summary). It
    needs the test's build manifest (next to the tested ISO, or given with `--manifest`), so a
    release carries one file for each passed test whose manifest was kept, not one for every
    profile it was tested on. It copies only fields on an allow-list, and refuses a test that did
-   not pass, a test of any commit but the released one, and any output with an account name, the
-   computer name, a path, the commit or a line of the export's deny-list in it. **Every release
+   not pass, a test of a commit whose [image-input hash](#the-image-input-hash) differs from the
+   released commit's (or a build that names no commit), and any output with an account name, the
+   computer name, a path, the commit or a line of the export's deny-list in it. The evidence
+   file prints the image-input hash, so a test of an earlier commit stays valid across a
+   docs-only change. **Every release
    carries at least one file**: Scorecard's *Signed-Releases* check skips a release that has
    none. Check the draft, then publish it. Releases are immutable: a published release can't be
    edited.
@@ -442,8 +469,8 @@ It does these steps, and stops at the first that fails:
 
 0. Finds the VM test of the commit in the results folder: each run's `RESULT` names its commit
    and ends in `RESULT: PASS`, and its `W11Kit-Validation.json` names the profile. A passed run of
-   an earlier commit counts only when nothing the image is built from (`config`, `payload`,
-   `profiles`, `scripts`, the launchers) has changed since. The commit message says what it
+   an earlier commit counts only when its [image-input hash](#the-image-input-hash) is the
+   commit's. The commit message says what it
    found, in one line: `VM test: passed for this version (profiles: ...)`, `passed for an
    earlier version with the same image inputs`, or `no passed run`. It is read from the runs'
    own records, never typed in.
@@ -487,7 +514,7 @@ update by hand once, and SECURITY.md keeps the retired key's line, so older tags
 checked. Make each passphrase in a password manager, and prove it from there
 (`ssh-keygen -y -f <key>`) before the key signs anything.
 
-**If a key is stolen:** follow [SECURITY.md](../../SECURITY.md#if-the-release-key-is-lost-or-stolen):
+**If a key is stolen:** follow [SECURITY.md](../../.github/SECURITY.md#if-the-release-key-is-lost-or-stolen):
 a security advisory with the new key's fingerprint, a release signed with a new key, and the
 stolen key taken out of `config/release-signers` and off the GitHub account. Kits that never
 update keep trusting it: the advisory says to clone afresh.

@@ -251,8 +251,8 @@ It checks:
 - every `profiles/*/profile.json` against the profile rules (`dev/Test-Profiles.py`);
 - the unit tests of the Python logic (`dev/Test-Units.py`, standard library only): the
   Registry.pol reader and writer, the security-template and audit merges, the update
-  catalog parsing, and the release evidence (only a passed test; no account name, computer
-  name or local path in it);
+  catalog parsing, the image-input hash, and the release evidence (only a passed test of a
+  commit with the release's image inputs; no account name, computer name or local path in it);
 - the updater against real signed tags (`dev/Test-KitUpdate.ps1`, through `powershell.exe`): in
   a temporary folder it signs test releases with a key made there, then checks that the updater
   takes a final release over its pre-release, and refuses an unsigned tag, a tag signed by another
@@ -278,9 +278,11 @@ build and the harvest run: change both together.
 same checks on every push and pull request, on GitHub's own runners:
 
 - a Windows job: the PowerShell 5.1 parse, the updater test (`dev/Test-KitUpdate.ps1`),
-  [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer) (Microsoft's PowerShell
-  analyzer: an error-level finding, such as a plain-text password, fails the run; warnings are
-  listed; style rules the kit breaks on purpose, like `Write-Host`, are left out), the JSON files
+  [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer) (run by
+  `dev/Invoke-PSScriptAnalyzer.ps1`, which a second lint workflow calls too; Microsoft's PowerShell
+  analyzer: an error-level finding, such as a plain-text password, fails the run, and so does a
+  warning beyond the reviewed ones in `dev/pssa-known-warnings.txt`; style rules the kit breaks
+  on purpose, like `Write-Host`, are left out), the JSON files
   with `ConvertFrom-Json` (what the kit reads them with), and `config/autounattend.xml` is
   well-formed;
 - a Linux job: Python, `bash -n`, shellcheck (there a warning fails the run), the profile check,
@@ -293,6 +295,13 @@ same checks on every push and pull request, on GitHub's own runners:
     skips, and why, are in `dev/bandit.yaml`.
 
   They are pinned by hash ([DEPENDENCIES](DEPENDENCIES.md#the-repositorys-own-checks)).
+
+The working repository runs the same checks, at the same pins, on every pull request and every
+push to `main`, so a pull request that breaks the gate or the public export shows a failed check
+before it is merged. On top of GitHub's checks it runs the public-export check
+(`dev/Export-Public.sh --check-only`, with gitleaks at its pin:
+[MAINTAINING](MAINTAINING.md#the-public-export)). Its PowerShell 5.1 parse and updater test run on
+the build PC, outside the image jobs' queue, so they never wait for a build.
 
 It builds nothing, starts no VM and downloads nothing from Microsoft. A build and a VM test need
 an elevated Windows PC with Hyper-V: [CI](CI.md). A new push cancels the run it makes outdated.
@@ -340,7 +349,7 @@ What needs what:
 | Change | Needs |
 |---|---|
 | Documentation only | The syntax gate |
-| A profile | The syntax gate; a build and a VM test if you can run them ([Contributing a hardware profile](../../CONTRIBUTING.md#contributing-a-hardware-profile)) |
+| A profile | The syntax gate; a build and a VM test if you can run them ([Contributing a hardware profile](../../.github/CONTRIBUTING.md#contributing-a-hardware-profile)) |
 | The build, the payload, the validator, a config file | The syntax gate, a test build (`Run-Build.cmd -TestBuild`) and `Run-VmTest.cmd` ending in `RESULT: PASS` |
 
 Put in the description:

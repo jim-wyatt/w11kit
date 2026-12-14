@@ -10,8 +10,8 @@ delete markers, odd data kept as hex), the security-template merge (later wins p
 section names without regard to case) and the audit CSV merge (later wins per subcategory).
 Get-Updates.py: the catalog result parsing and the choice of the newest month.
 kitfetch.py: a URL that is not https:// is refused before anything is opened.
-dev/Get-ReleaseEvidence.py: only a passed test of the released commit, and nothing private in
-the output.
+dev/Get-ReleaseEvidence.py: only a passed test of a commit with the released commit's image-input
+hash, and nothing private in the output.
 
 No network, no files outside a temporary folder. dev/Test-KitSyntax.sh and the lint
 workflow run it.
@@ -231,6 +231,35 @@ class ReleaseEvidence(unittest.TestCase):
         self.assertNotIn('0123abc', text)          # a private commit hash
         self.assertEqual(ev.check(text, ev.secrets_of(self.MANIFEST)), [])
 
+    def test_run_evidence_has_no_version_and_dates_from_started(self):
+        # A CI run writes the file right after the pass: no version yet, no 'finished' line yet
+        result = 'started 2026-12-11T20:00:00 run 7\nbuilt x\nRESULT: PASS\n'
+        text = ev.evidence(None, result, self.LOG, self.MANIFEST, 'a' * 64)
+        self.assertTrue(text.startswith('# W11Kit (no version yet; image inputs aaaaaaaaaaaa)'))
+        self.assertIn('| Tested | 2026-12-11 |', text)
+        self.assertIn('| Image-input hash | `%s` |' % ('a' * 64), text)
+        self.assertEqual(ev.check(text, ev.secrets_of(self.MANIFEST)), [])
+        self.assertIn('# W11Kit 1.0:', ev.evidence('1.0', result, self.LOG, self.MANIFEST))
+
+    def test_deny_list_without_grep(self):
+        # The build PC has no grep on its PATH: the same lines must still be caught there
+        import shutil
+        import tempfile
+        with tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False, encoding='utf-8') as f:
+            f.write('# comment\nsecret-word\nCASE:Exact[A-Z]+\n(unclosed\n')
+        old = shutil.which
+        try:
+            shutil.which = lambda name, *a, **k: None
+            hits = ev.denied('a Secret-Word here', f.name)
+            self.assertIn('deny-list line 2', hits)
+            self.assertNotIn('deny-list line 3', hits)           # case-sensitive line, no match
+            self.assertIn('deny-list line 3', ev.denied('ExactABC', f.name))
+            self.assertIn('deny-list line 4', hits)              # a pattern re can't read fails closed
+            self.assertEqual(ev.denied('nothing', os.devnull), [])
+        finally:
+            shutil.which = old
+            os.unlink(f.name)
+
     def test_failed_test_is_refused(self):
         with self.assertRaises(ValueError):
             ev.evidence('1.0', 'RESULT: FAIL\n', self.LOG, self.MANIFEST)
@@ -245,15 +274,63 @@ class ReleaseEvidence(unittest.TestCase):
         self.assertEqual(ev.check('Profile: test-pc; config\\vm-expected.json', secrets), [])
         for path in ('C:/Users/x', '\\\\server\\share', '/mnt/c/W11Kit', '/home/0test'):
             self.assertTrue(ev.check('at %s' % path, secrets), path)
-        self.assertTrue(ev.check('kit=build (git 0123abc)', ev.secrets_of(dict(self.MANIFEST, kitRevision='b (git 0123abc)'))))
+        self.assertTrue(ev.check('kit=build (git 0123abc)', ev.secrets_of(dict(self.MANIFEST, kitRevision='build-1 (git 0123abc)'))))
         # whole words: a private value inside a longer word is not a hit
         self.assertEqual(ev.check('Owneruserland', secrets), [])
 
-    def test_only_the_released_commit(self):
-        m = dict(self.MANIFEST, kitRevision='build-1 (git 0123abc)')
-        self.assertEqual(ev.check_commit(m, '0123abcdef0123abcdef0123abcdef0123abcdef'), '')
-        self.assertTrue(ev.check_commit(m, '9999999999'))
-        self.assertTrue(ev.check_commit(dict(self.MANIFEST), '0123abc'))   # no commit named
+    def test_image_input_hash(self):
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            def g(*a):
+                return subprocess.run(['git', '-C', d, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c',  # nosec B607
+                                       'commit.gpgsign=false'] + list(a), check=True,
+                                      capture_output=True, text=True).stdout.strip()
+
+            def put(path, text):
+                full = os.path.join(d, path)
+                os.makedirs(os.path.dirname(full), exist_ok=True)
+                with open(full, 'w') as f:
+                    f.write(text)
+
+            def commit(msg):
+                g('add', '-A')
+                g('commit', '-q', '-m', msg)
+                return g('rev-parse', 'HEAD')
+            g('init', '-q')
+            for n in ('config', 'payload', 'profiles', 'scripts'):
+                put(n + '/a.txt', n)
+            put('Run-Build.cmd', 'x')
+            put('docs/a.md', 'a')
+            c1 = commit('one')
+            put('docs/a.md', 'changed')
+            put('dev/tool.sh', 'x')
+            put('README.md', 'r')
+            c2 = commit('docs only')
+            self.assertEqual(ev.image_hash(c1, d), ev.image_hash(c2, d))
+            put('payload/a.txt', 'changed')
+            c3 = commit('payload')
+            self.assertNotEqual(ev.image_hash(c2, d), ev.image_hash(c3, d))
+            put('Run-Build.cmd', 'y')
+            c4 = commit('launcher')
+            self.assertNotEqual(ev.image_hash(c3, d), ev.image_hash(c4, d))
+            put('New.cmd', 'z')
+            c5 = commit('new launcher')
+            self.assertNotEqual(ev.image_hash(c4, d), ev.image_hash(c5, d))
+            # the check: same inputs pass, changed inputs and unknown commits are refused
+            m = dict(self.MANIFEST, kitRevision='build-1 (git %s)' % c1[:7])
+            self.assertEqual(ev.check_commit(m, c2, d), '')
+            self.assertIn('differ', ev.check_commit(m, c3, d))
+            self.assertTrue(ev.check_commit(dict(self.MANIFEST, kitRevision='build-1 (git 0123abc)'), c2, d))
+            self.assertTrue(ev.check_commit(dict(self.MANIFEST, kitRevision='build-1'), c2, d))   # no commit named
+            self.assertTrue(ev.check_commit(dict(self.MANIFEST, kitRevision='build-1 (git %s-dirty)' % c1[:7]), c2, d))
+            # the recipe in the evidence gives the same hash
+            sh = ev.RECIPE.replace('<tag>', c2)
+            out = subprocess.run(['bash', '-c', 'cd "$0" && ' + sh, d], capture_output=True, text=True).stdout.split()[0]  # nosec B607
+            self.assertEqual(out, ev.image_hash(c2, d))
+            text = ev.evidence('1.0', self.RESULT, self.LOG, self.MANIFEST, ev.image_hash(c2, d))
+            self.assertIn(ev.image_hash(c2, d), text)
+            self.assertEqual(ev.check(text, ev.secrets_of(self.MANIFEST)), [])
 
     def test_manifest_found_with_the_results(self):
         import tempfile

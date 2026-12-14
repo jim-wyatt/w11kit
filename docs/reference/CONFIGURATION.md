@@ -530,7 +530,7 @@ BitLocker is **not turned on by the install**. You turn it on when everything wo
 - **The recovery key is saved only where you choose.**
 
 What that protects against, and what it doesn't:
-[the threat model](../../SECURITY.md#threat-model-what-is-left-open-and-what-closes-it).
+[the threat model](../../.github/SECURITY.md#threat-model-what-is-left-open-and-what-closes-it).
 
 The *Enable BitLocker (local key)* shortcut (`C:\ProgramData\W11Kit\Enable-BitLocker.cmd`):
 

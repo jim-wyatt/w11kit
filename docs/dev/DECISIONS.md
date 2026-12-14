@@ -320,7 +320,7 @@ instead of sleeping keeps the key out of memory while the PC is off.
 
 **Cost.** Someone who takes the whole PC can start it up to the Windows sign-in screen. What that
 leaves open, and what closes it, is in
-[SECURITY.md](../../SECURITY.md#threat-model-what-is-left-open-and-what-closes-it). The validator
+[SECURITY.md](../../.github/SECURITY.md#threat-model-what-is-left-open-and-what-closes-it). The validator
 warns until `C:` is encrypted.
 
 ### No second hardening tool
@@ -513,7 +513,9 @@ been installed once from the kit.
 
 **Cost.** Until that reinstall, those checks are listed as not proven
 ([TESTING, Status](TESTING.md#status)), and a release can carry a fault that only real hardware
-shows.
+shows. The kit leaves beta only after a full lifecycle test on real hardware: an install from a
+stick, BitLocker with the kit's script, a later *Validate PC* run, and restoring the build
+inputs and rebuilding on the installed PC.
 
 ### One public commit per release, through a pull request
 
@@ -522,9 +524,11 @@ commit ([MAINTAINING, The public export](MAINTAINING.md#the-public-export)), on 
 public `main`, under the neutral name `W11Kit contributors`. It arrives as a pull request from
 a branch `release/<version>`, passes the same checks as any other pull request, and lands as a
 fast-forward: the reviewed commit itself becomes `main`, so its neutral author is what the public
-history shows (a merge button would write a new commit under the account that presses it). The
+history shows (a merge button would write a new commit under the account that presses it, signed
+by GitHub, not by the maintainer). The maintainer signs that commit with the release key, the
+same key as the tag, and the landing script refuses a commit that does not verify. The
 signed tag is made on that commit; the release notes come from
-`CHANGELOG.md` and are published last.
+`docs/CHANGELOG.md` and are published last.
 
 **Why.** The public history only grows: every release tag stays on `main`, and clones keep
 working with `git pull`. The pull request shows the whole release as one diff and runs the
@@ -561,9 +565,58 @@ a release needs ([above](#a-release-is-proven-by-the-vm-test)) (its message says
 did, from the test runs' own records), and the kit's update never
 installs it (it takes only signed `v*` tags). A kit checked out on `next` is not updated at all:
 the next release is a new commit on `main`, which does not contain the `next` commits, so the
-update refuses it ([SECURITY](../../SECURITY.md#verifying-a-release)); clone a release afresh.
+update refuses it ([SECURITY](../../.github/SECURITY.md#verifying-a-release)); clone a release afresh.
 The history of `next` has a merge after each release, and publishing it is one more step after
 each batch ([MAINTAINING](MAINTAINING.md#publishing-an-interim-version)).
+
+### CI: the working repository proves, the public repository verifies
+
+**Decision.** Checks run on two sides, and only results cross between them.
+
+```
+working repository and its CI                     public repository (GitHub)
+(the maintainer's build PC, not public)           (GitHub's own runners)
+-----------------------------------------         -----------------------------------------
+before every merge: the syntax gate and the        every push and pull request: the same
+unit tests                                         checks, CodeQL, fuzzing; Scorecard
+every change to the image: a build and the
+hands-off VM test, as administrator
+          |                                                     ^
+          |  the maintainer pushes, by hand:                    |
+          +--> next: one commit per batch, with a line saying --+
+          |    whether it passed the VM test
+          +--> main: one commit per release, a signed tag, -----+
+               the test evidence as release assets
+```
+
+The working repository's CI proves: it builds the image and runs the VM test, and it keeps its
+logs, run numbers and host names to itself. What it publishes is the outcome: the `next` commit
+with its VM-test line ([above](#interim-versions-on-the-public-branch-next)), and each release
+with its evidence ([above](#a-release-is-proven-by-the-vm-test)). The public repository's CI
+checks every change that arrives and the repository itself. Nothing is pushed to GitHub
+automatically: the build PC holds no GitHub credential, and every public commit and tag is
+pushed by the maintainer, who signs the tags. No public workflow runs on the build PC.
+
+A VM test also proves a later commit that builds the same image. The proof is keyed on the
+*image-input hash*, not on the commit: the hash of the git object ids of `config`, `payload`,
+`profiles`, `scripts` and the launchers ([how](MAINTAINING.md#the-image-input-hash)). A docs-only
+change after a test does not cost another hour-long run; any change to what the image is built
+from does. The hash is computed from the commit the manifest names, by one function used for the
+release evidence and the `next` commit's VM-test line, and anyone can recompute it from the
+public tag, because the tree ids are the same on both sides.
+
+**Why.** The build PC runs the build as administrator: a credential there that could push to
+the public repository, or a public workflow able to reach it, would make it the most valuable
+target in the project. Running the same check scripts on both sides means a problem shows
+before anything is exported, and the two sides can't drift apart. Publishing outcomes, not the
+working process, keeps the public history readable and keeps private names out of it, while
+every claim stays checkable: the signed tag, the evidence, the pins it names.
+
+**Cost.** A release or an interim version needs the maintainer at the keyboard. The VM test's
+logs are not public: its evidence is what the test printed on the maintainer's PC, checked by
+the export's allow-list and deny-list ([GOVERNANCE](../../.github/GOVERNANCE.md#what-stands-in-for-a-second-reviewer)).
+A contribution reaches the build PC only after the maintainer has read it in full
+([CONTRIBUTING](../../.github/CONTRIBUTING.md#how-an-accepted-pull-request-reaches-a-release)).
 
 ## Outside the kit's job
 

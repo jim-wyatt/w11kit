@@ -19,7 +19,9 @@
 #
 # The steps:
 #   1  checks: branch release/<version>, a clean tree, the commit 'W11Kit <version>' by
-#      'W11Kit contributors', directly on top of the public main (a fast-forward)
+#      'W11Kit contributors', directly on top of the public main (a fast-forward), and signed by
+#      a key in the release's own config/release-signers (verify-commit): an unsigned or
+#      wrongly signed commit is refused, before anything is pushed
 #   2  lands it: git push origin release/<version>:main, then checks origin/main is that commit
 #   3  the signed tag v<version> (asks for the key's passphrase; tagger = the release commit's
 #      committer), checked with verify-tag against the release's own config/release-signers,
@@ -42,7 +44,7 @@ while (( $# )); do
         -C) DIR=${2:?-C needs a folder}; shift 2 ;;
         --key) KEY=${2:?--key needs a file}; shift 2 ;;
         --evidence) EVIDENCE+=("${2:?--evidence needs a file}"); shift 2 ;;
-        -h|--help) sed -n '4,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '4,35p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*) die "unknown option $1" ;;
         *) [[ -z $VERSION ]] || die "one version only"; VERSION=$1; shift ;;
     esac
@@ -68,6 +70,8 @@ else
     [[ $(git rev-parse HEAD^) == "$MAIN" ]] || die "the release commit is not directly on top of origin/main: export and commit again"
 fi
 [[ -f config/release-signers ]] || die "no config/release-signers in the release"
+git -c gpg.ssh.allowedSignersFile=config/release-signers verify-commit "$HEAD_SHA" \
+    || die "the release commit is not signed by a key in config/release-signers: make it again with the signed commit command bash dev/Export-Public.sh prints (git commit -S), then run this again"
 echo "   release commit $(git log -1 --format='%h %s') by $NAME"
 if command -v gh >/dev/null; then
     gh pr checks "$BRANCH" 2>/dev/null | sed 's/^/   check: /' || echo "   (gh: no pull request checks found for $BRANCH)"
@@ -114,8 +118,8 @@ if gh release view "$TAG" >/dev/null 2>&1; then
     echo "   a release for $TAG exists: $(gh release view "$TAG" --json url,isDraft -q '"\(.url) (draft: \(.isDraft))"')"
 else
     NOTES=$(mktemp); trap 'rm -f "$NOTES"' EXIT
-    awk -v v="## $VERSION" 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > "$NOTES"
-    [[ -s $NOTES ]] || die "no section '## $VERSION' in CHANGELOG.md"
+    awk -v v="## $VERSION" 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' docs/CHANGELOG.md > "$NOTES"
+    [[ -s $NOTES ]] || die "no section '## $VERSION' in docs/CHANGELOG.md"
     (( ${#EVIDENCE[@]} )) || die "give at least one --evidence file: a release with no file attached is not seen by Scorecard's Signed-Releases check"
     ask "Create a DRAFT release for $TAG with the CHANGELOG notes and ${#EVIDENCE[@]} evidence file(s)?"
     PRE=(); [[ $VERSION == *-* ]] && PRE=(--prerelease)   # 0.1.1-beta: a pre-release, as GitHub marks it

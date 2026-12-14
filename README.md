@@ -11,6 +11,12 @@ baselines applied from the first sign-in. It builds a custom install file (an IS
 official Windows, with your PC's own drivers and this month's updates already inside. It tests that
 ISO in a virtual machine, and it gives you a one-click check for the finished PC.
 
+**The short version.** On the PC you want to reinstall, while it still runs its current Windows,
+the kit collects that PC's drivers and builds an install ISO (a file that holds a whole Windows
+installer). The kit tests that ISO in a virtual machine first. Then you copy it to a USB stick,
+start the PC from the stick, and install. After the install the PC configures itself, and you
+check the result with one click. Step by step: [the guide](docs/GUIDE.md).
+
 **Where this is going.** The aim is a Windows 11 that a careful skeptic can trust: someone who has
 stayed on Windows 10 because of telemetry, Recall, Copilot, ads or a forced Microsoft account.
 The kit should answer each of those with evidence you can check, through a process a first-time
@@ -144,7 +150,7 @@ The full list, with the reason for each and how to change it:
 
 W11Kit is being generalized for anyone with a supported PC, built to professional standards and
 written for people who are not professionals. The plan, in the order it is meant to land
-([ROADMAP](ROADMAP.md)):
+([ROADMAP](docs/ROADMAP.md)):
 
 | Planned | Today |
 |---|---|
@@ -154,7 +160,7 @@ written for people who are not professionals. The plan, in the order it is meant
 | **Proof of where a fresh install connects**: a published network capture of its first hours | Not done yet |
 | **A check you can rerun**: repeat the VM test on your own PC and compare with the published results | The VM test exists (`Run-VmTest.cmd`); the comparison does not |
 | **Answers to the common objections** (diagnostic data, Recall and Copilot, Microsoft account, ads, forced updates, the hardware requirements), each with its evidence | The settings exist ([privacy](docs/reference/CONFIGURATION.md#privacy)); the page does not |
-| **Supply-chain evidence**: build provenance (SLSA), the OpenSSF Scorecard, and the OpenSSF Best Practices *passing* badge, then *silver* | Signed tags and pinned, verified inputs. No build provenance yet. [Scorecard](https://scorecard.dev/viewer/?uri=github.com/jim-wyatt/w11kit) runs on every change and scores 7 of 10. Its reasons for the low checks: changes are not approved by a second person (one maintainer), no contributors from other organizations, a repository under 90 days old, branch protection that is not maximal (only the maintainer works on it), and fuzzing and the Best Practices badge, which are new. [GOVERNANCE](GOVERNANCE.md) says which checks one maintainer can't meet. The [Best Practices self-assessment](https://www.bestpractices.dev/en/projects/18066/passing) is **in progress**: most answers are not entered yet, so the badge shows a low percentage. Our own review found two required criteria unmet: interim versions in the open, and update files checked only by SHA-1. This release adds the branch `next` and a Microsoft signature check on every update file to address them; the SHA-1 check stays as well |
+| **Supply-chain evidence**: build provenance (SLSA), the OpenSSF Scorecard, and the OpenSSF Best Practices *silver* level | Signed tags and pinned, verified inputs. No build provenance yet. [Scorecard](https://scorecard.dev/viewer/?uri=github.com/jim-wyatt/w11kit) runs on every change and scores 8 of 10. Its reasons for the low checks: changes are not approved by a second person and there are no contributors from other organizations (one maintainer), the repository is under 90 days old, and branch protection does not bind the maintainer, who lands releases. [GOVERNANCE](.github/GOVERNANCE.md) says which checks one maintainer can't meet. The [Best Practices self-assessment](https://www.bestpractices.dev/en/projects/18066/passing) is at **passing**: every required criterion is met. Three suggested ones are not yet: measured test coverage, a line asking for new tests in the pull-request template, and PowerShell's strict mode in the tests. [Silver](https://www.bestpractices.dev/en/projects/18066/silver) is the next target and is at 84%: 35 of its 55 criteria are met and 7 do not apply. Nine required ones are not met yet: a second person who can take over the project, written coding standards that the checks enforce, the strictest warnings, a test policy that asks for tests with each change, tests added for at least half of recent bug fixes, statement coverage of 80%, and an assurance case (the argument, with its evidence, that the security claims hold) |
 
 What will not change: Windows 11 **Pro** only, on hardware that meets Windows 11's requirements,
 with your own licence, through the same guided console. No date is promised.
@@ -181,7 +187,7 @@ with your own licence, through the same guided console. No date is promised.
 The kit has been installed on the reference PC only. Expect rough edges: back up everything,
 prepare a way back ([Plan B](docs/GUIDE.md#plan-b-your-way-back)) and keep the backup until the
 new install has worked for a while. How the image is tested: [docs/dev/TESTING.md](docs/dev/TESTING.md). What comes
-next: [ROADMAP.md](ROADMAP.md).
+next: [ROADMAP.md](docs/ROADMAP.md).
 
 The stick starts with a boot manager signed with Microsoft's *Windows UEFI CA 2023*, so the PC's
 firmware must trust that certificate (a current BIOS, or Windows has installed it). The build checks
@@ -195,7 +201,7 @@ the PC it runs on: [Secure Boot 2023 certificates](docs/reference/SECURITY-BASEL
 | **Expected to work, unproven** | A real install on other models. Intel CPUs. Intel or AMD graphics. Laptops. PCs with Wi-Fi only (the install expects a network cable). A `hibernate` profile on a PC that only supports Modern Standby |
 | **Not supported** | Display languages other than English (`en-US`, `en-GB`) for now ([why](docs/reference/CONFIGURATION.md#another-language)). ARM64 PCs. Windows 11 Home (as the build PC or as the installed edition). A Windows 10 build PC, for now (it is [planned](#where-this-is-going)). Dual boot. PCs managed by an employer or school. Upgrading an existing install in place |
 
-Installed it on another model? A [hardware profile](CONTRIBUTING.md#contributing-a-hardware-profile)
+Installed it on another model? A [hardware profile](.github/CONTRIBUTING.md#contributing-a-hardware-profile)
 with your report helps the next person.
 
 ### How it is made
@@ -209,13 +215,13 @@ proven by a build and the hands-off Hyper-V VM test before it is released
 
 ### Support
 
-W11Kit is maintained by one person in their spare time ([governance](GOVERNANCE.md)). There is no support promise and no
+W11Kit is maintained by one person in their spare time ([governance](.github/GOVERNANCE.md)). There is no support promise and no
 service level. The update list the kit ships is refreshed about once a month, when someone has
 time; the build tells you when that list is getting old, and
 [docs/dev/MAINTAINING.md](docs/dev/MAINTAINING.md) shows how to refresh it yourself. An installed
 PC does not depend on the project: it keeps getting its updates from Windows Update.
 
-Bugs: open an issue. Security problems: follow [SECURITY.md](SECURITY.md), not a public issue.
+Bugs: open an issue. Security problems: follow [SECURITY.md](.github/SECURITY.md), not a public issue.
 
 ## Documentation
 
@@ -236,7 +242,7 @@ Bugs: open an issue. Security problems: follow [SECURITY.md](SECURITY.md), not a
 | [Build options](docs/reference/BUILD-OPTIONS.md) | The work folder, every launcher and option, disk space, what the ISO carries |
 | [Configuration](docs/reference/CONFIGURATION.md) | What the image sets and why; your settings file |
 | [Security baseline](docs/reference/SECURITY-BASELINE.md) | Microsoft's baselines, every exception and its reason, what the kit adds |
-| [Security policy and threat model](SECURITY.md) | Reporting a vulnerability; what the kit is designed to do, and what it doesn't |
+| [Security policy and threat model](.github/SECURITY.md) | Reporting a vulnerability; what the kit is designed to do, and what it doesn't |
 | [Profiles](docs/reference/PROFILES.md) | Hardware profiles: making one, every field |
 | [Drivers](docs/reference/DRIVERS.md) | How drivers are collected and chosen |
 | [Removed apps](docs/reference/REMOVED-APPS.md) | Apps removed, kept and protected |
@@ -246,15 +252,15 @@ Bugs: open an issue. Security problems: follow [SECURITY.md](SECURITY.md), not a
 
 | | |
 |---|---|
-| [Contributing](CONTRIBUTING.md) | How changes are tested; contributing a hardware profile |
-| [Governance](GOVERNANCE.md) | Who decides, what stands in for a second reviewer, if the maintainer is gone |
+| [Contributing](.github/CONTRIBUTING.md) | How changes are tested; contributing a hardware profile |
+| [Governance](.github/GOVERNANCE.md) | Who decides, what stands in for a second reviewer, if the maintainer is gone |
 | [Build internals](docs/dev/BUILD-INTERNALS.md) | How the build works, step by step; the scripts |
 | [Testing](docs/dev/TESTING.md) | How the image is checked; what is proven |
 | [Maintaining](docs/dev/MAINTAINING.md) | Moving the update list, a new baseline, a new Windows release |
 | [Dependencies](docs/dev/DEPENDENCIES.md) | Every external input: version, source, how it is verified |
 | [Decisions](docs/dev/DECISIONS.md) and [gotchas](docs/dev/GOTCHAS.md) | Why the kit is the way it is; traps in Windows tooling |
 | [Reviews](docs/dev/reviews/STIG-REVIEW.md) | The DISA STIG compared rule by rule, and a [best-practice survey](docs/dev/reviews/BEST-PRACTICE-SURVEY.md) |
-| [Changelog](CHANGELOG.md) | Changes per release |
+| [Changelog](docs/CHANGELOG.md) | Changes per release |
 
 ## Third-party components
 
@@ -273,4 +279,4 @@ its publisher's licence ([NOTICE](NOTICE); versions and sources:
 ## Licence
 
 [MIT](LICENSE) for the kit's own scripts, configuration and documentation. What it does not
-cover, and trademarks: [NOTICE](NOTICE). Please follow the [code of conduct](CODE_OF_CONDUCT.md).
+cover, and trademarks: [NOTICE](NOTICE). Please follow the [code of conduct](.github/CODE_OF_CONDUCT.md).

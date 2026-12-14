@@ -1,7 +1,64 @@
 # Changelog
 
 Notable changes to W11Kit, newest first. What the kit is and how to use it:
-[README.md](README.md).
+[README.md](../README.md).
+
+## Unreleased
+
+## 0.1.3-beta: CI that proves more, signed release commits (2026-12-13)
+
+Nothing in this release changes how you build: update the kit and build as before.
+
+**Windows build:** unchanged, 26300.10253 (the pins in `config/updates.json`). Tested with a
+build and the Hyper-V VM test (`RESULT: PASS`) for the `legion-t5` and `generic` profiles.
+
+- **The VM test waits for memory instead of failing at once.** When Hyper-V can't start the VM
+  because Windows has too little free memory (`0x800705AA`), `scripts/Test-IsoInHyperV.ps1` tries
+  again every 30 seconds for up to 5 minutes, then fails with a message that says what to close
+  (`-StartRetryMinutes`, [BUILD-OPTIONS](reference/BUILD-OPTIONS.md)). Fix with no automated
+  regression test: it needs Hyper-V short of memory; the retry was checked with a mocked
+  `Start-VM`.
+- **The release commit is signed, not only the tag.** From this release on, the public release
+  commit is signed with the release key, and the landing script refuses one that does not verify
+  against `config/release-signers` ([SECURITY](../.github/SECURITY.md#verifying-a-release)).
+- **PSScriptAnalyzer can't pass by not running.** If the analyzer module fails to load, the lint
+  run now fails, where it used to report no warnings. Fix with no automated regression test: it
+  needs a machine whose policy blocks the module. The same check now runs from one shared
+  script in both lint workflows, with the pins checked to match.
+- **Each fix names its regression test.** From this release on, each fix in this file names its
+  regression test or says why there is none, so the share of fixes with a test can be counted
+  ([The test policy](../.github/CONTRIBUTING.md#the-test-policy)).
+- **The build PC's CI jobs check before they start.** An image or test job reports free memory
+  and stops in its first minute if the VM can't fit; prunes the work folder (the newest two
+  releases are kept) and stops with under 100 GB free, naming what uses the space; and each
+  passed run writes its own evidence file ([TESTING](dev/TESTING.md)).
+
+- **Fewer files at the top.** CONTRIBUTING, SECURITY, CODE_OF_CONDUCT and GOVERNANCE are in
+  `.github/` (GitHub still links them from the repository page), CHANGELOG and ROADMAP in `docs/`.
+- **Release evidence is keyed on the image inputs, not the exact commit.** A passed VM test
+  proves any later commit with the same image-input hash (the git ids of `config`, `payload`,
+  `profiles`, `scripts` and the launchers), so a docs-only change after a test needs no new run.
+  The evidence file shows the hash and how to recompute it from the public tag; a test of
+  changed image inputs, or of a build with no known commit, is refused.
+- **Best Practices: the test policy and coding standards.** CONTRIBUTING states the test policy
+  (new functionality has tests, a bug fix has a regression test or a reason) and which tools
+  enforce the coding rules. The pull request template asks for tests, SECURITY lists how a report
+  is handled, and GOVERNANCE and ROADMAP say silver is the target and why gold is not.
+  PSScriptAnalyzer warnings now fail the lint run, except the reviewed ones listed with their
+  reasons in `dev/pssa-known-warnings.txt`.
+- **Checks on every working-repository pull request.** A pull request there now runs the same
+  linters at the same pins, the unit tests, the syntax gate and the public-export check, plus the
+  PowerShell 5.1 parse and the updater test on the build PC
+  ([TESTING](dev/TESTING.md#syntax-gate)).
+- **The scores, up to date.** The README now says the OpenSSF Best Practices self-assessment is at
+  *passing* and at 84% of silver, with the silver criteria still unmet, and Scorecard scores 8 of 10,
+  with the reasons for its low checks
+  ([README](../README.md#where-this-is-going)).
+- **How the checks fit together.** DECISIONS describes the two sides: the working repository's
+  CI builds and VM-tests the image, the public repository's CI checks everything that arrives,
+  and only results cross, pushed by the maintainer
+  ([DECISIONS](dev/DECISIONS.md#ci-the-working-repository-proves-the-public-repository-verifies)).
+  The kit leaves beta only after a full lifecycle test on real hardware.
 
 ## 0.1.2-beta: stricter checks, interim versions in the open (2026-12-12)
 
@@ -13,7 +70,7 @@ build and the Hyper-V VM test (`RESULT: PASS`) for the `legion-t5` and `generic`
 - **Update files must carry Microsoft's signature.** Right before it is applied, each update
   file is checked against the SHA-1 in its Update Catalog name, as before, and now also against
   its Authenticode signature (SHA-256), which must be valid and Microsoft's
-  ([SECURITY.md](SECURITY.md#what-the-kit-is-designed-to-do-and-what-it-doesnt)).
+  ([SECURITY.md](../.github/SECURITY.md#what-the-kit-is-designed-to-do-and-what-it-doesnt)).
 - **A damaged baseline file gets a message, not a traceback.** A Registry.pol, security template
   or audit CSV that is cut short or not valid text now stops the import with a message naming
   the file. Fuzzing found these cases.
@@ -21,12 +78,12 @@ build and the Hyper-V VM test (`RESULT: PASS`) for the `legion-t5` and `generic`
 - **Interim versions on the branch `next`.** Between releases, each batch of changes is published
   on the public branch `next`, after the same checks as a release, so it can be reviewed before
   it is released. `next` is not a release: it is not signed, and the kit's update never installs
-  it. Pull requests are still based on `main` ([CONTRIBUTING](CONTRIBUTING.md#the-branch-next)).
+  it. Pull requests are still based on `main` ([CONTRIBUTING](../.github/CONTRIBUTING.md#the-branch-next)).
 - **More checks on every change.** The lint workflow also runs zizmor and actionlint on the
   workflows and Bandit on the Python, each pinned by hash; any finding fails it. A new fuzz
   workflow runs Atheris on the parsers that read outside input: the Registry.pol reader, the
   security template and audit merges, and the Update Catalog parsing
-  ([TESTING](docs/dev/TESTING.md#fuzzing-the-python-parsers)). Dependabot waits until a
+  ([TESTING](dev/TESTING.md#fuzzing-the-python-parsers)). Dependabot waits until a
   release is a week old before it proposes it.
 - **A safer path to a release.** The public export also runs gitleaks, and a final export
   refuses to run without it. `dev/Land-Release.sh` lands a reviewed release, signs its tag and
@@ -37,11 +94,11 @@ build and the Hyper-V VM test (`RESULT: PASS`) for the `legion-t5` and `generic`
   its last push, and only the maintainer can create a release tag.
 - **Where the project is going.** The README and ROADMAP describe the direction: building from
   Windows 10 as well, published compliance mappings, and evidence with every release. They say
-  what exists today and what is planned ([README](README.md#where-this-is-going)).
+  what exists today and what is planned ([README](../README.md#where-this-is-going)).
 - **How a contribution reaches a release, spelled out.** A contributed change is read in full
   before it goes anywhere near the build PC; Dependabot's pull requests are applied in the
   working repository, not merged on GitHub. Each commit on `next` says whether it passed the VM
-  test, from the test runs' own records ([CONTRIBUTING](CONTRIBUTING.md#the-branch-next)).
+  test, from the test runs' own records ([CONTRIBUTING](../.github/CONTRIBUTING.md#the-branch-next)).
 - **The project's practices, rated.** The README shows the OpenSSF Best Practices badge.
   GOVERNANCE.md says which Scorecard checks a project with one maintainer can't meet, and why,
   and that releases are immutable from 0.1.1-beta on.
@@ -59,19 +116,19 @@ the Hyper-V VM test (`RESULT: PASS`) for the `legion-t5` and `generic` profiles.
   Controlled Folder Access on, and the pre-flight failed on it before the build reached the
   pause that `Run-Build.cmd` asks for. Now only a value set by policy stops the build; a
   preference is a note, and the build pauses it with your consent. Not yet proven on such a PC
-  ([status](docs/dev/TESTING.md#status)).
+  ([status](dev/TESTING.md#status)).
 - **The kit's update never goes back.** `Run-Build.cmd`'s update now moves from a pre-release to
   its final release, and refuses an old signed release published again under a newer name, and
   a release that does not contain the kit's current version
-  ([verifying a release](SECURITY.md#verifying-a-release)).
+  ([verifying a release](../.github/SECURITY.md#verifying-a-release)).
 - **New release keys, and a second one.** The key that signed 0.1.0-beta can no longer sign
   (it was not stolen: its passphrase is lost), so 0.1.1-beta is signed with a new key,
   `w11kit-release` (`SHA256:uWFQlIT21+GvIzw44pbTT3/Pa7Va9Rx8R77rL4HMdf4`). A backup key,
   `w11kit-release-backup` (`SHA256:L6rRed9XGBMWDeQ89yPS1lAlntMhTicrpnOf8FQfJEE`), is kept
   off the maintainer's PC and signs only if the first is lost, so from this release on the kit's
-  update keeps working then ([if the release key is lost or stolen](SECURITY.md#if-the-release-key-is-lost-or-stolen)).
+  update keeps working then ([if the release key is lost or stolen](../.github/SECURITY.md#if-the-release-key-is-lost-or-stolen)).
   **A kit from 0.1.0-beta refuses this update**, because it trusts only the old key: update it by
-  hand once ([how](SECURITY.md#verifying-a-release)), and compare the new key's fingerprint with
+  hand once ([how](../.github/SECURITY.md#verifying-a-release)), and compare the new key's fingerprint with
   SECURITY.md on the project's page.
 - **The guide checks the kit before it runs.** Step 2 now installs Git first and clones and checks
   the signed release before any of the kit's scripts run. The ZIP download stays for those who

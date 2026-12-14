@@ -14,8 +14,18 @@ reproduce it, and what an attacker gains. Leave out real passwords, `accounts.tx
 personal data; a description of where a secret appears is enough.
 
 What to expect: an acknowledgement within 7 days, an assessment and a plan within 30 days, and
-credit in [CHANGELOG.md](CHANGELOG.md) when the fix ships, unless you prefer not to be named.
+credit in [CHANGELOG.md](../docs/CHANGELOG.md) when the fix ships, unless you prefer not to be named.
 Please give the maintainer a reasonable time to fix the problem before you disclose it.
+
+How a report is handled:
+
+1. You report it privately. The maintainer acknowledges it within 7 days.
+2. The maintainer reproduces it, decides whether it is in [scope](#scope), and tells you the
+   result and a plan within 30 days.
+3. The fix goes into a release. The release's entry in [CHANGELOG.md](../docs/CHANGELOG.md) describes the
+   problem and the fix, and names you, unless you asked not to be named.
+4. If the problem affects PCs already installed, an advisory under the *Security* tab says what
+   to do. You may publish your own write-up once the release is out.
 
 This is a beta maintained in spare time: only the newest release is supported, and a fix ships
 in the next release. There are no backports. Published advisories, if any, are under the
@@ -32,7 +42,7 @@ products or services, which have their own policies (Microsoft: https://msrc.mic
 
 This is a volunteer project. The response times above are goals, not commitments, and the table
 below describes what the kit is designed to do, not a warranty: the software is provided "as is"
-under the [MIT License](LICENSE).
+under the [MIT License](../LICENSE).
 
 ## Scope
 
@@ -60,10 +70,10 @@ Out of scope (report these to their owners):
 
 ## What the kit is designed to do, and what it doesn't
 
-These are design goals, not warranties; see [LICENSE](LICENSE). The settings and their reasons
-are in [docs/reference/SECURITY-BASELINE.md](docs/reference/SECURITY-BASELINE.md); how the build
+These are design goals, not warranties; see [LICENSE](../LICENSE). The settings and their reasons
+are in [docs/reference/SECURITY-BASELINE.md](../docs/reference/SECURITY-BASELINE.md); how the build
 handles passwords and folders in
-[docs/dev/BUILD-INTERNALS.md](docs/dev/BUILD-INTERNALS.md#passwords).
+[docs/dev/BUILD-INTERNALS.md](../docs/dev/BUILD-INTERNALS.md#passwords).
 
 | | |
 |---|---|
@@ -95,15 +105,15 @@ Releases are git tags `v<version>`, signed with the project's release key, an SS
 (fingerprint `SHA256:uWFQlIT21+GvIzw44pbTT3/Pa7Va9Rx8R77rL4HMdf4`). A second key, kept off the
 maintainer's PC, signs only if the first is lost (`w11kit-release-backup`, fingerprint
 `SHA256:L6rRed9XGBMWDeQ89yPS1lAlntMhTicrpnOf8FQfJEE`). The public halves of both are in
-[config/release-signers](config/release-signers). Check a clone of a release, in a Command Prompt:
+[config/release-signers](../config/release-signers). Check a clone of a release, in a Command Prompt:
 
 ```
-git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.2-beta
+git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.3-beta
 ```
 
 It prints `Good "git" signature for w11kit-release` (or `w11kit-release-backup`) and the key's
 fingerprint. Compare that with the fingerprints above, as shown on the project's page. Then check that the release was signed
-under its own name: `git -C C:\W11Kit cat-file tag v0.1.2-beta` shows a line `tag v0.1.2-beta`
+under its own name: `git -C C:\W11Kit cat-file tag v0.1.3-beta` shows a line `tag v0.1.3-beta`
 (an old release published again under a newer name shows its old name there).
 
 **Releases before 0.1.1-beta** were signed with an earlier key, replaced in 0.1.1-beta and
@@ -130,14 +140,18 @@ download. Then `git -C C:\W11Kit -c advice.detachedHead=false checkout --quiet v
 delete `C:\W11Kit\work\release-signers-new`. From then on the kit's own update works again.
 Anything else: stop, and [report it](#reporting-a-vulnerability).
 
-On GitHub, the release's tag also shows **Verified**. That shows only that the signing key is
+The release commit on `main` is signed with the same key, from 0.1.3-beta on
+(earlier release commits and the interim commits on `next` are not signed). Check it the same way:
+`git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-commit v<version>^{commit}`.
+
+On GitHub, the release's tag, and from that release its commit, also show **Verified**. That shows only that the signing key is
 registered on the maintainer's GitHub account: whoever controls that account could register
 another key. The fingerprint comparison stays the real check.
 
 `Run-Build.cmd` updates the kit only to the newest release signed by a key in the
 `config\release-signers` the kit **already has**, never by a list the new release brings along. A
 release signed by any other key, or not signed, is refused, and the kit stays as it is
-([scripts/KitUpdate.ps1](scripts/KitUpdate.ps1)). An update also never goes back: a signed old
+([scripts/KitUpdate.ps1](../scripts/KitUpdate.ps1)). An update also never goes back: a signed old
 release published again under a newer name is refused (the signature covers the tag's own name),
 and so is a release that does not contain the kit's current version. `dev/Test-KitUpdate.ps1`
 tries each of these against real signed tags, at every commit.
@@ -149,7 +163,7 @@ What this proves: the release was signed by a key in that list. It doesn't prove
 is the project's: that is what comparing the fingerprint, once, when you first download the kit,
 is for. A ZIP download has no signature, and its scripts run before anything is checked: the
 guide installs Git first and clones the release, so the check comes before the kit runs
-([step 2](docs/GUIDE.md#step-2-get-the-kit)).
+([step 2](../docs/GUIDE.md#step-2-get-the-kit)).
 
 ### If the release key is lost or stolen
 
@@ -206,19 +220,19 @@ image's.
 
 ### Someone with the PC in their hands (TPM-only BitLocker)
 
-BitLocker here unlocks from the [TPM](docs/GLOSSARY.md#tpm) alone, with no PIN at start-up. The
+BitLocker here unlocks from the [TPM](../docs/GLOSSARY.md#tpm) alone, with no PIN at start-up. The
 reason is profiles that hibernate and wake over the network: a PIN prompt would stop every such
-start ([why](docs/reference/CONFIGURATION.md#bitlocker)). BitLocker is designed to keep the disk
+start ([why](../docs/reference/CONFIGURATION.md#bitlocker)). BitLocker is designed to keep the disk
 unreadable when it is taken out of the PC, and to keep the data protected at the Windows sign-in
 screen. What TPM-only does **not** stop is an attacker who has the whole PC for a while and makes
 it hand over the key during start-up:
 
 | Attack | What stops it |
 |---|---|
-| Starting the PC from the network (PXE) or a USB stick with an **old, flawed Microsoft boot manager** that the firmware still trusts, which then gets the disk key released (the "bitpixie" family of attacks, CVE-2023-21563) | A **BIOS administrator password**, **network boot off**, and **USB boot off** or behind that password ([how](docs/AFTER-INSTALL.md#a-bios-password)). The validator shows whether the PC already starts from the 2023 boot manager and whether the firmware already refuses the 2011 ones. The kit does not revoke them itself: that step can't be undone |
+| Starting the PC from the network (PXE) or a USB stick with an **old, flawed Microsoft boot manager** that the firmware still trusts, which then gets the disk key released (the "bitpixie" family of attacks, CVE-2023-21563) | A **BIOS administrator password**, **network boot off**, and **USB boot off** or behind that password ([how](../docs/AFTER-INSTALL.md#a-bios-password)). The validator shows whether the PC already starts from the 2023 boot manager and whether the firmware already refuses the 2011 ones. The kit does not revoke them itself: that step can't be undone |
 | Changing BIOS settings (Secure Boot off, another boot order) | The same BIOS password; and BitLocker bound to Secure Boot (validator: *BitLocker bound to Secure Boot (PCR 7)*), so a change asks for the recovery key |
 | Reading the key from memory through a port while the PC runs (DMA) | Kernel DMA Protection / the IOMMU. The BitLocker script refuses or warns without it, per profile (validator: *DMA protection (BitLocker, running PC)*) |
-| Reading memory after pulling the plug (cold boot), or listening on the TPM's wires | Hibernate instead of sleep: the key isn't in memory while the PC is off. A firmware TPM has no wires to tap, but depends on the processor's firmware being current ([monthly check](docs/MONTHLY.md#bios-and-firmware-updates)) |
+| Reading memory after pulling the plug (cold boot), or listening on the TPM's wires | Hibernate instead of sleep: the key isn't in memory while the PC is off. A firmware TPM has no wires to tap, but depends on the processor's firmware being current ([monthly check](../docs/MONTHLY.md#bios-and-firmware-updates)) |
 | A flaw in the TPM itself | BIOS updates, by hand: Windows Update doesn't deliver firmware on this image |
 | Waking the PC over the network (profiles with Wake-on-LAN) | Nothing: anyone on the same network can send the wake-up packet. The PC then starts to the sign-in screen with the disk unlocked, which is what the rows above are about |
 
@@ -233,7 +247,7 @@ Desktop and Pictures only.
 
 | Event | With a cloud folder backup only | What closes the gap |
 |---|---|---|
-| The disk fails, or the PC is stolen | Lost: everything outside those folders (Downloads, WSL, SSH keys, code that isn't pushed, your settings file and profile). Windows itself comes back from the stick | A monthly **offline backup** to a drive you unplug ([how](docs/MONTHLY.md#offline-backup)). The validator reminds you (*Offline backup in the last 35 days*) |
+| The disk fails, or the PC is stolen | Lost: everything outside those folders (Downloads, WSL, SSH keys, code that isn't pushed, your settings file and profile). Windows itself comes back from the stick | A monthly **offline backup** to a drive you unplug ([how](../docs/MONTHLY.md#offline-backup)). The validator reminds you (*Offline backup in the last 35 days*) |
 | Ransomware encrypts your files | The encrypted files sync to the cloud too. Getting everything back to an earlier date may need a paid plan | The offline backup. A standard daily account, SmartScreen and the ASR rules make an infection less likely, not impossible |
 | The online account is locked, taken over or closed | The online copy is gone or in someone else's hands | Two-step verification on that account; the offline backup |
 | The disk warns before it fails | | The validator's *Disk health* row |
@@ -241,7 +255,7 @@ Desktop and Pictures only.
 Controlled Folder Access, Windows' own ransomware protection, is **on** by default
 (`options.controlledFolderAccess`). It blocks the image tool the PC needs to rebuild its own ISO,
 so a build pauses it, only after you agree, and turns it back on when it ends
-([the build PC](docs/reference/CONFIGURATION.md#the-build-pc)).
+([the build PC](../docs/reference/CONFIGURATION.md#the-build-pc)).
 
 ### What the validator watches for you
 
