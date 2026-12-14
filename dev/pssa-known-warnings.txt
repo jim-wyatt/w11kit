@@ -25,3 +25,6 @@
 1   PSAvoidUsingBrokenHashAlgorithms       scripts\Build-Iso.ps1
 # Used inside the command string built on the next lines, which the analyzer can't see.
 1   PSUseDeclaredVarsMoreThanAssignments   scripts\Invoke-KitLauncher.ps1
+# Script parameters read inside the script's own functions (through PowerShell's scope), which
+# the analyzer does not follow: KeepReleases, LogDays, MinFreeGB, AvailableGB.
+4   PSReviewUnusedParameter                scripts\Invoke-CiJobStart.ps1
