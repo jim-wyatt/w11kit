@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="{{ site.lang }}">
+<head>
+{% include head.html %}
+</head>
+<body class="doc">
+<a class="skip" href="#content">Skip to the content</a>
+{% include header.html %}
+<div class="wrap shell">
+  <main id="content">
+    <article class="prose">
+{% include content.html %}
+    </article>
+    {%- if page.path %}
+    <p class="source-note">This page is <code>{{ page.path }}</code> in the repository.
+      <a href="{{ site.repo_url }}/blob/{{ site.repo_branch }}/{{ page.path }}">Read it on GitHub</a> ·
+      <a href="{{ site.repo_url }}/commits/{{ site.repo_branch }}/{{ page.path }}">its history</a></p>
+    {%- endif %}
+  </main>
+  <nav id="menu" class="sidenav" aria-label="All pages">
+{% include nav.html %}
+  </nav>
+</div>
+{% include footer.html %}
+</body>
+</html>

@@ -618,6 +618,21 @@ the export's allow-list and deny-list ([GOVERNANCE](../../.github/GOVERNANCE.md#
 A contribution reaches the build PC only after the maintainer has read it in full
 ([CONTRIBUTING](../../.github/CONTRIBUTING.md#how-an-accepted-pull-request-reaches-a-release)).
 
+### The website is the repository's own Markdown
+
+**Decision.** The website on GitHub Pages shows the repository's Markdown files as its pages, with
+no copies. Only the front page and the menu are written for the site. It uses no JavaScript and
+loads nothing from another server, and it changes only with a release
+([how](MAINTAINING.md#the-website)).
+
+**Why.** One home per fact: a copied page drifts from the file it came from. A reader's browser
+contacts no one but GitHub, which fits a kit about privacy. A site that changes with each release
+describes the kit people can download.
+
+**Cost.** The front page summarizes the status and the roadmap, so it is checked with each
+release. The pages keep the look of documents, not of a product site. The README's score badges
+become plain links on the site.
+
 ## Outside the kit's job
 
 ### The kit does not back up your data

@@ -1,0 +1,16 @@
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="{{ '/' | relative_url }}"{% if page.url == '/' %} aria-current="page"{% endif %}>{% include mark.html %}<span class="brand-name">W11Kit</span><span class="tag">beta</span></a>
+    <nav class="topnav" aria-label="Sections">
+      <ul>
+        {%- for section in site.data.nav -%}
+        {%- assign first = site.pages | where: "path", section.items[0].path | first -%}
+        {%- assign here = section.items | where: "path", page.path | first -%}
+        {%- if section.id == 'get-started' -%}{%- assign first = site.pages | where: "path", "docs/GUIDE.md" | first -%}{%- endif %}
+        <li><a href="{{ first.url | relative_url }}"{% if here %} class="here"{% endif %}>{{ section.title }}</a></li>
+        {%- endfor %}
+        <li class="menu-link"><a href="#menu">All pages</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>

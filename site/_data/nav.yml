@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
+# The site's navigation. Each entry names a Markdown file of the repository by its path;
+# the layout looks up that page's address. `label` is the short name shown in the menu.
+# A new documentation page appears on the site by itself; add it here to put it in the menu.
+- title: Get started
+  id: get-started
+  items:
+    - label: Overview
+      path: README.md
+    - label: "Guide: your first build"
+      path: docs/GUIDE.md
+    - label: After the install
+      path: docs/AFTER-INSTALL.md
+    - label: Monthly routine
+      path: docs/MONTHLY.md
+- title: Help
+  id: help
+  items:
+    - label: Troubleshooting
+      path: docs/TROUBLESHOOTING.md
+    - label: Glossary
+      path: docs/GLOSSARY.md
+- title: Reference
+  id: reference
+  items:
+    - label: Build options
+      path: docs/reference/BUILD-OPTIONS.md
+    - label: Configuration
+      path: docs/reference/CONFIGURATION.md
+    - label: Security baseline
+      path: docs/reference/SECURITY-BASELINE.md
+    - label: Hardware profiles
+      path: docs/reference/PROFILES.md
+    - label: Drivers
+      path: docs/reference/DRIVERS.md
+    - label: Removed apps
+      path: docs/reference/REMOVED-APPS.md
+    - label: The reference PC
+      path: profiles/legion-t5/README.md
+- title: For contributors
+  id: contributors
+  items:
+    - label: Contributing
+      path: .github/CONTRIBUTING.md
+    - label: Security policy
+      path: .github/SECURITY.md
+    - label: Governance
+      path: .github/GOVERNANCE.md
+    - label: Code of conduct
+      path: .github/CODE_OF_CONDUCT.md
+    - label: Build internals
+      path: docs/dev/BUILD-INTERNALS.md
+    - label: Testing
+      path: docs/dev/TESTING.md
+    - label: Decisions
+      path: docs/dev/DECISIONS.md
+    - label: Gotchas
+      path: docs/dev/GOTCHAS.md
+    - label: Maintaining
+      path: docs/dev/MAINTAINING.md
+    - label: Dependencies
+      path: docs/dev/DEPENDENCIES.md
+    - label: Your own test runner
+      path: docs/dev/CI.md
+    - label: STIG review
+      path: docs/dev/reviews/STIG-REVIEW.md
+    - label: Best-practice survey
+      path: docs/dev/reviews/BEST-PRACTICE-SURVEY.md
+- title: Changelog and roadmap
+  id: project
+  items:
+    - label: Changelog
+      path: docs/CHANGELOG.md
+    - label: Roadmap
+      path: docs/ROADMAP.md

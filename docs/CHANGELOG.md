@@ -5,6 +5,19 @@ Notable changes to W11Kit, newest first. What the kit is and how to use it:
 
 ## Unreleased
 
+## 0.1.4-beta: the documentation as a website (2026-12-14)
+
+Nothing in this release changes the image or how you build: update the kit and build as before.
+
+**Windows build:** unchanged, 26300.10253. The image inputs are the same as 0.1.3-beta's (the
+same [image-input hash](dev/MAINTAINING.md#the-image-input-hash)), so its build and Hyper-V VM
+test evidence (`RESULT: PASS` for the `legion-t5` and `generic` profiles) applies to this
+release too.
+
+- **The documentation is also a website**, at <https://jim-wyatt.github.io/w11kit/>: a front
+  page, a menu, and the same Markdown files as its pages. It sets no cookies and loads nothing
+  from other servers ([The website](dev/MAINTAINING.md#the-website)).
+
 ## 0.1.3-beta: CI that proves more, signed release commits (2026-12-13)
 
 Nothing in this release changes how you build: update the kit and build as before.

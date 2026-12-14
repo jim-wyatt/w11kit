@@ -225,6 +225,8 @@ Bugs: open an issue. Security problems: follow [SECURITY.md](.github/SECURITY.md
 
 ## Documentation
 
+The same pages as a website, with a menu: <https://jim-wyatt.github.io/w11kit/>.
+
 **Do it**
 
 | | |

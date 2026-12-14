@@ -108,12 +108,12 @@ maintainer's PC, signs only if the first is lost (`w11kit-release-backup`, finge
 [config/release-signers](../config/release-signers). Check a clone of a release, in a Command Prompt:
 
 ```
-git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.3-beta
+git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.4-beta
 ```
 
 It prints `Good "git" signature for w11kit-release` (or `w11kit-release-backup`) and the key's
 fingerprint. Compare that with the fingerprints above, as shown on the project's page. Then check that the release was signed
-under its own name: `git -C C:\W11Kit cat-file tag v0.1.3-beta` shows a line `tag v0.1.3-beta`
+under its own name: `git -C C:\W11Kit cat-file tag v0.1.4-beta` shows a line `tag v0.1.4-beta`
 (an old release published again under a newer name shows its old name there).
 
 **Releases before 0.1.1-beta** were signed with an earlier key, replaced in 0.1.1-beta and

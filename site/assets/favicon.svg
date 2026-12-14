@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- SPDX-License-Identifier: MIT -->
+  <!-- SPDX-FileCopyrightText: 2026 The W11Kit contributors -->
+  <title>W11Kit</title>
+  <style>
+    .s { fill: #0b5d4b; }
+    .c { fill: none; stroke: #f6f4ee; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    @media (prefers-color-scheme: dark) { .s { fill: #6fd0b4; } .c { stroke: #0f1518; } }
+  </style>
+  <path class="s" d="M16 2.5 27 6.6v8.6c0 6.6-4.3 11.7-11 14.3C9.3 26.9 5 21.8 5 15.2V6.6z"/>
+  <path class="c" d="m10.5 15.8 4 4 7.2-8.3"/>
+</svg>

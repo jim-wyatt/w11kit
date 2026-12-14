@@ -300,6 +300,69 @@ breaking.
    signed tag `v<version>` is made on the merged commit, and the release notes come from the
    CHANGELOG section. The notes name the commit, so a download can be compared with it.
 
+## The website
+
+The website, <https://jim-wyatt.github.io/w11kit/>, is the repository's own Markdown shown as
+pages. Nothing is copied: `README.md`, `docs/`, the four community files in `.github/` and each
+profile's `README.md` are the pages, so a fact still has one home. GitHub's Jekyll turns them
+into HTML with three of its supported plugins: no front matter is needed, a page's title is its
+first heading, and a link to another `.md` file becomes a link to that page.
+
+| File | What it is |
+|---|---|
+| `_config.yml` | The Jekyll configuration: the address, the plugins, what is left out of the site (`scripts`, `payload`, `config`, `dev`, `work`, the launchers). It must be at the top, because the source folder is the top: only then do the links between the Markdown files resolve as they do on GitHub |
+| `site/index.md` | The front page. Every claim on it links to the page that backs it |
+| `site/_data/nav.yml` | The menu: sections, and for each entry a label and the path of a Markdown file |
+| `site/_layouts/`, `site/_includes/` | The page frame: header, menu, footer |
+| `site/assets/site.css`, `site/assets/favicon.svg` | The one style sheet and the icon. No fonts, no scripts, nothing from another server |
+| `site/404.md`, `site/robots.txt` | The *Page not found* page; the pointer to the sitemap |
+| `.github/workflows/pages.yml` | Builds and publishes the site on every push to `main` |
+
+Things to know when you change a page or add one:
+
+- **A new Markdown file under `docs/` is a page by itself.** Add it to `site/_data/nav.yml` to
+  put it in the menu.
+- **A link to a file that is not a page** (a script, a file in `config/`, `LICENSE`) goes to
+  that file on GitHub. `site/_includes/content.html` rewrites it, for the folders it lists: a
+  link into a folder it doesn't list would be dead on the site.
+- **The pages from `.github/` are published under `/project/`.** The Pages upload leaves out
+  every folder whose name starts with a dot.
+- **Images from other servers are not shown.** The README's badges become plain links on the
+  site, so a reader's browser contacts no one else.
+- **The front page states no score and no number of its own.** It links to the page that has
+  the number and its reason. When the roadmap or the status changes, check `site/index.md`: it
+  summarizes both.
+- **Folders in `exclude` have no trailing slash.** With one, Jekyll still walks into the
+  folder, and a `README.md` in it would be published.
+- `robots.txt` is published for completeness. Search engines read only the one at the top of
+  a host, and this site lives under `/w11kit/`; the sitemap is what they find.
+
+**Preview it** before you push, with the image the workflow builds with (Docker, in WSL or
+Linux; the first run downloads about 1 GB):
+
+```bash
+mkdir -p work/site
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
+    -v "$PWD":/src:ro -v "$PWD/work/site":/out \
+    -e GITHUB_WORKSPACE=/src -e INPUT_SOURCE=. -e INPUT_DESTINATION=../out/w11kit \
+    -e GITHUB_REPOSITORY=jim-wyatt/w11kit \
+    ghcr.io/actions/jekyll-build-pages:v1.0.13
+python3 -m http.server --directory work/site 8000
+```
+
+Then open <http://localhost:8000/w11kit/>. Look at a page in light and in dark mode, and at
+phone width.
+
+**How it deploys.** `pages.yml` runs on every push to `main` of the public repository (and by
+hand: `gh workflow run pages.yml`). Its `build` job can only read; it builds the site, then
+fails if the result holds anything but pages and the site's assets, if a page loads something
+from another server, or if a link still points at a `.md` file. Its `deploy` job has the only
+write rights (`pages` and `id-token`) and publishes what `build` uploaded. The public `main`
+gets release commits only, so the site changes with a release.
+
+**Once, on GitHub:** *Settings → Pages → Build and deployment → Source: GitHub Actions*. Then
+*Settings → Environments → github-pages → Deployment branches and tags*: only `main`.
+
 ## The public export
 
 The public repository is a filtered snapshot of the working repository, with a fresh history.
@@ -386,7 +449,9 @@ for p in config payload profiles scripts $(git ls-tree --name-only <tag> | grep 
 
 Before the export, bring `docs/ROADMAP.md` up to date from the issue milestones: move what this release
 finished out of it, and say where the next items stand. It is the public view of the plan, so
-it says only what is decided, never a date.
+it says only what is decided, never a date. Then check the website's front page
+(`site/index.md`): its status sheet and its plans table summarize the README's status and the
+roadmap ([The website](#the-website)).
 
 Each release is one commit on top of the public `main`, under the neutral name
 `W11Kit contributors`, signed with the release key, landed through a pull request

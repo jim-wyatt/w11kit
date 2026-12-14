@@ -1,0 +1,11 @@
+{%- for section in site.data.nav %}
+<section class="nav-group">
+  <h2>{{ section.title }}</h2>
+  <ul>
+    {%- for item in section.items -%}
+    {%- assign target = site.pages | where: "path", item.path | first %}
+    <li><a href="{{ target.url | relative_url }}"{% if item.path == page.path %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+    {%- endfor %}
+  </ul>
+</section>
+{%- endfor %}

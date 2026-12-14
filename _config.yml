@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
+# The project's website (GitHub Pages, built by .github/workflows/pages.yml with Jekyll).
+# The pages ARE the repository's Markdown files (README.md, docs/, .github/*.md,
+# profiles/*/README.md): nothing is copied. What is new for the site is in site/:
+# the front page, the navigation, the layout and the style sheet.
+# How to preview it and how it deploys: docs/dev/MAINTAINING.md, "The website".
+#
+# This file must be at the top of the repository: Jekyll reads its configuration from the
+# source folder, and the source folder is the top, so that links between the Markdown files
+# resolve on the site exactly as they do on GitHub.
+
+title: W11Kit
+tagline: A clean, hardened Windows 11 Pro install for your own PC
+description: >-
+  W11Kit rebuilds Windows 11 Pro on your own PC, hardened: your PC's own drivers, Microsoft's
+  security baselines and this month's updates in one install ISO, tested hands-off in a
+  Hyper-V virtual machine, installed from a USB stick and checked with one click. Beta.
+lang: en
+url: https://jim-wyatt.github.io
+baseurl: /w11kit
+# The public repository (the layout's links to files that are not pages go here)
+repository: jim-wyatt/w11kit
+repo_url: https://github.com/jim-wyatt/w11kit
+repo_branch: main
+
+# Everything the site adds is in site/
+layouts_dir: site/_layouts
+includes_dir: site/_includes
+data_dir: site/_data
+
+# The site brings its own layout and style sheet (site/): no theme
+theme: null
+
+markdown: kramdown
+kramdown:
+  input: GFM
+  hard_wrap: false
+
+# All on GitHub Pages' list of supported plugins. The first three are what turns the
+# repository's plain Markdown files into pages: no front matter needed, the title is the
+# first heading, and a link to another .md file becomes a link to its page.
+plugins:
+  - jekyll-optional-front-matter
+  - jekyll-titles-from-headings
+  - jekyll-relative-links
+  - jekyll-default-layout
+  - jekyll-seo-tag
+  - jekyll-sitemap
+
+optional_front_matter:
+  remove_originals: true
+titles_from_headings:
+  enabled: true
+  strip_title: false
+  collections: false
+relative_links:
+  enabled: true
+  collections: false
+
+# The community files live in .github/, which Jekyll skips (a dot folder) unless it is named.
+# A README is named too: jekyll-optional-front-matter leaves a README alone unless it is
+# listed here, and the other pages link to these.
+include:
+  - .github
+  - README.md
+  - profiles/*/README.md
+
+# Not part of the site: the kit itself, its tooling, and files that are not documentation
+exclude:
+  - scripts
+  - payload
+  - config
+  - dev
+  - work
+  - private
+  - _site
+  - vendor
+  - Gemfile
+  - Gemfile.lock
+  - "*.cmd"
+  - LICENSE
+  - NOTICE
+  - .github/workflows
+  - .github/ISSUE_TEMPLATE
+  - .github/PULL_REQUEST_TEMPLATE.md
+  - .github/CODEOWNERS
+  - .github/dependabot.yml
+  - .github/requirements-fuzz.txt
+  - .github/requirements-lint.in
+  - .github/requirements-lint.txt
+  - profiles/*/profile.json
+
+defaults:
+  # The Pages upload leaves out every dot folder, so the pages from .github/ are
+  # published under /project/ instead
+  - scope:
+      path: .github
+    values:
+      permalink: /project/:basename:output_ext
+  - scope:
+      path: ""
+    values:
+      layout: default

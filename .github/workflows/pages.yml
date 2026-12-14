@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: MIT
+# SPDX-FileCopyrightText: 2026 The W11Kit contributors
+# The website (GitHub Pages): builds the site from the repository's Markdown files with Jekyll
+# and publishes it, on every push to main. What the site is made of: _config.yml and site/;
+# how to preview it: docs/dev/MAINTAINING.md, "The website".
+#
+#   build    checks out main, builds with GitHub's own Jekyll image (the plugins GitHub Pages
+#            supports, nothing else), checks the result, uploads it as the Pages artifact.
+#            Reads the repository; can write nothing.
+#   deploy   publishes that artifact. The only job with write rights, and only these two:
+#            pages (to publish) and id-token (Pages checks where the artifact comes from).
+#            It checks out no code and runs none.
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# One deployment at a time. A newer push waits for the running one and replaces a queued one;
+# a deployment that has started is never cancelled halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # A fork has no Pages site of its own to publish to
+    if: github.repository == 'jim-wyatt/w11kit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pages settings
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d   # v6.0.0
+
+      - name: Build with Jekyll
+        uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697   # v1.0.13
+        with:
+          source: ./
+          destination: ./_site
+
+      - name: Check the built site
+        # Only pages and the site's own assets may be in it, the pages the menu names must
+        # exist, and no page may load anything from another server.
+        run: |
+          set -euo pipefail
+          cd _site
+          n=0
+          extra=$(find . -type f ! -name '*.html' ! -path './site/assets/*' ! -name sitemap.xml ! -name robots.txt ! -name '*.csv')
+          if [[ -n $extra ]]; then echo "Not a page and not an asset of the site:"; echo "$extra"; n=1; fi
+          for f in index.html 404.html README.html docs/GUIDE.html project/SECURITY.html sitemap.xml robots.txt site/assets/site.css; do
+              [[ -s $f ]] || { echo "Missing: $f"; n=1; }
+          done
+          loads=$(grep -rnoE --include='*.html' '<(img|script|iframe|source|video|audio|embed|object)[^>]*(src|data)="(https?:)?//[^"]*"|<link[^>]*rel="(stylesheet|icon|preload|preconnect|dns-prefetch)"[^>]*href="(https?:)?//[^"]*"' . || true)
+          if [[ -n $loads ]]; then echo "Loaded from another server:"; echo "$loads"; n=1; fi
+          dead=$(grep -rnoE --include='*.html' 'href="[^"#:]*\.md(#[^"]*)?"' . || true)
+          if [[ -n $dead ]]; then echo "A link to a Markdown file that is not a page:"; echo "$dead"; n=1; fi
+          echo "$(find . -name '*.html' | wc -l) pages"
+          exit "$n"
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9   # v5.0.0
+        with:
+          path: ./_site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write      # publish the site
+      id-token: write   # Pages verifies that the artifact comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346   # v5.0.1

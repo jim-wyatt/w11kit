@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="{{ site.lang }}">
+<head>
+{% include head.html %}
+</head>
+<body class="home">
+<a class="skip" href="#content">Skip to the content</a>
+{% include header.html %}
+<main id="content">
+{% include content.html keep_readme_links=true %}
+</main>
+<nav id="menu" class="footnav" aria-label="All pages">
+  <div class="wrap">
+    <p class="eyebrow">All pages</p>
+    <div class="footnav-grid">
+{% include nav.html %}
+    </div>
+  </div>
+</nav>
+{% include footer.html %}
+</body>
+</html>
