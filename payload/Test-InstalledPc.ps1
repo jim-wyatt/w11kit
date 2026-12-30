@@ -37,11 +37,11 @@ $results = New-Object System.Collections.Generic.List[object]
 # What to do about a WARN or FAIL row whose own text doesn't say: rows backed by the kit's local
 # Group Policy are fixed by applying it again; device rows by a driver. 'Area: Check' patterns
 # (-like); a row's own -Fix comes first. Shown under the row, and in the .json (fix).
-$fixPolicy = "put the kit's policies back: in PowerShell as administrator, Apply-Policy.ps1 as in docs/reference/SECURITY-BASELINE.md, 'Changing a setting later'"
-$fixDevice = "Device Manager shows the device and its problem; a missing driver: docs/AFTER-INSTALL.md, 'A device without a driver'"
-$fixVbs = "restart once (the first restart after setup turns it on); still off: the CPU's virtualization in the BIOS (AMD: SVM Mode, Intel: VT-x) - read docs/GUIDE.md, 'Before any BIOS change' first"
+$fixPolicy = "put the kit's policies back: in PowerShell as administrator, Apply-Policy.ps1 as in https://jim-wyatt.github.io/w11kit/docs/reference/SECURITY-BASELINE.html#changing-a-setting-later"
+$fixDevice = "Device Manager shows the device and its problem; a missing driver: https://jim-wyatt.github.io/w11kit/docs/AFTER-INSTALL.html#a-device-without-a-driver"
+$fixVbs = "restart once (the first restart after setup turns it on); still off: the CPU's virtualization in the BIOS (AMD: SVM Mode, Intel: VT-x) - read https://jim-wyatt.github.io/w11kit/docs/GUIDE.html#before-any-bios-change first"
 $fixRepair = "repair Windows' own files, in PowerShell as administrator: DISM /Online /Cleanup-Image /RestoreHealth, then sfc /scannow"
-$fixSb = "restart twice: Windows installs Microsoft's new Secure Boot certificates over restarts; still missing: the newest BIOS from the PC maker (docs/TROUBLESHOOTING.md, 'Secure Boot and BitLocker')"
+$fixSb = "restart twice: Windows installs Microsoft's new Secure Boot certificates over restarts; still missing: the newest BIOS from the PC maker (https://jim-wyatt.github.io/w11kit/docs/TROUBLESHOOTING.html#secure-boot-and-bitlocker)"
 $fixFor = [ordered]@{
     'Security: SmartScreen not disabled by policy' = $fixPolicy; 'Security: Defender PUA blocking' = $fixPolicy
     'Security: ASR rules' = $fixPolicy; 'Security: ASR [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*' = $fixPolicy
@@ -445,9 +445,15 @@ if ($re -match '(?i)harddisk(\d+)\\partition(\d+)') {
         $reWhere = "disk $reDisk partition $rePartNo, $([math]::Round($rePart.Size / 1MB)) MB$(if ($reVol) { ", $([math]::Round($reVol.SizeRemaining / 1MB)) MB free" })"
         $reName = 'Windows RE on its own recovery partition'
         if ("$($rePart.DriveLetter)" -eq $env:SystemDrive.Substring(0, 1)) {
-            Add-Check 'Security' $reName 'WARN' "Windows RE is on the Windows partition ($reWhere), not on a recovery partition: BitLocker can't keep the recovery tools on an encrypted drive, so they stop working once C: is encrypted. A reinstall onto unallocated space creates the partition (docs/GUIDE.md, step 12); to add one by hand see Microsoft's KB5028997"
+            Add-Check 'Security' $reName 'WARN' "Windows RE is on the Windows partition ($reWhere), not on a recovery partition: BitLocker can't keep the recovery tools on an encrypted drive, so they stop working once C: is encrypted. A reinstall onto unallocated space creates the partition (https://jim-wyatt.github.io/w11kit/docs/GUIDE.html#step-12-install); to add one by hand see Microsoft's KB5028997"
         } elseif ("$($rePart.GptType)" -eq '{de94bba4-06d1-4d40-a16a-bfd50179d6ac}') {
-            Add-Check 'Security' $reName 'PASS' "$reWhere$(if ($reVol -and $reVol.SizeRemaining -lt 250MB) { ' (Microsoft asks for 250 MB free for recovery updates: if a Windows Update for the recovery environment fails with 0x80070643, enlarge the partition as KB5028997 describes)' })"
+            # Microsoft asks for 250 MB free: a Windows RE update that runs out of room fails
+            # with 0x80070643. First-boot setup makes the room (Resize-RecoveryPartition.ps1).
+            if ($reVol -and $reVol.SizeRemaining -lt 250MB) {
+                Add-Check 'Security' $reName 'WARN' "$reWhere - Microsoft asks for 250 MB free, or a Windows Update for the recovery environment can fail with 0x80070643. To make room: $(if (Test-Path -LiteralPath 'C:\ProgramData\W11Kit\Resize-RecoveryPartition.ps1') { "powershell -NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\W11Kit\Resize-RecoveryPartition.ps1 as administrator" } else { "Microsoft's KB5028997" })"
+            } else {
+                Add-Check 'Security' $reName 'PASS' $reWhere
+            }
         } else {
             Add-Check 'Security' $reName 'INFO' "$reWhere, partition type $($rePart.GptType) (not the usual recovery type)"
         }
@@ -474,7 +480,7 @@ $running = @($dg.SecurityServicesRunning)
 Add-Check 'Security' 'VBS running' $(if ($dg.VirtualizationBasedSecurityStatus -eq 2) { 'PASS' } else { 'FAIL' }) "status=$($dg.VirtualizationBasedSecurityStatus)"
 Add-Check 'Security' 'Memory integrity (HVCI)' $(if ($running -contains 2) { 'PASS' } else { 'FAIL' }) "running services: $($running -join ',')"
 Add-Check 'Security' 'Secure Launch (baseline: configured)' 'INFO' "configured services: $(@($dg.SecurityServicesConfigured) -join ','), running: $($running -join ',') (3 = Secure Launch: configured by the baseline, runs only with firmware DRTM support; while configured Windows turns S3 sleep off$(if ($powerMode -eq 'hibernate') { ', which is fine because this image hibernates' } else { ' (the baseline disallows standby anyway)' }))"
-Add-Check 'Security' 'Kernel-mode stack protection' $(if ($running -contains 5) { 'PASS' } else { 'WARN' }) 'enforced by the baseline (ConfigureKernelShadowStacksLaunch); to turn off for an incompatible game, change that policy - see docs/reference/SECURITY-BASELINE.md, "Baseline settings kept on purpose"'
+Add-Check 'Security' 'Kernel-mode stack protection' $(if ($running -contains 5) { 'PASS' } else { 'WARN' }) 'enforced by the baseline (ConfigureKernelShadowStacksLaunch); to turn off for an incompatible game, change that policy - see https://jim-wyatt.github.io/w11kit/docs/reference/SECURITY-BASELINE.html#baseline-settings-kept-on-purpose'
 $ppl = Reg 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' 'RunAsPPL'
 $pplBoot = Reg 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' 'RunAsPPLBoot'
 Add-Check 'Security' 'LSA protection' $(if ($ppl -in 1, 2 -or $pplBoot -in 1, 2) { 'PASS' } else { 'WARN' }) "RunAsPPL=$ppl RunAsPPLBoot=$pplBoot (Windows enables it by default on clean installs)"
@@ -573,7 +579,7 @@ try {
     # User-side policies (a handful) apply per account at its sign-in: counted, not compared
     $kpUser = @($le.User | Where-Object { "$($_.Source)" -notlike 'baseline:*' }).Count
     $kpDetail = "$kpOk of $($kpOk + $kpWrong.Count) computer values in effect$(if ($kpSkip) { "; $kpSkip not compared (delete markers, other types)" })$(if ($kpUser) { "; $kpUser per-user policy value(s) not compared (they apply to each account at sign-in)" })"
-    if ($kpWrong.Count) { $kpDetail += "; $($kpWrong.Count) not in effect, e.g. " + ((@($kpWrong) | Select-Object -First 5) -join '; ') + ' - something changed them (another tool, a manual edit). Re-apply the kit''s policies: docs/reference/SECURITY-BASELINE.md, "Changing a setting later"' }
+    if ($kpWrong.Count) { $kpDetail += "; $($kpWrong.Count) not in effect, e.g. " + ((@($kpWrong) | Select-Object -First 5) -join '; ') + ' - something changed them (another tool, a manual edit). Re-apply the kit''s policies: https://jim-wyatt.github.io/w11kit/docs/reference/SECURITY-BASELINE.html#changing-a-setting-later' }
     Add-Check 'Override' 'Overrides and kit policies: every value in effect' $(if ($kpWrong.Count -or -not $kitRecs.Count) { 'WARN' } else { 'PASS' }) $kpDetail
 } catch { Add-Check 'Override' 'Overrides and kit policies: every value in effect' 'WARN' "C:\ProgramData\W11Kit\Apply-Policy.ps1 -Mode ListExpected: $($_.Exception.Message)" }
 $extBlock = Reg 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallBlocklist' '1'
@@ -644,7 +650,7 @@ $infText = try { [IO.File]::ReadAllText('C:\ProgramData\W11Kit\baseline-override
 $infSvcOff = @(if ($infText -match '(?ms)^\[Service General Setting\]\s*$(.*?)(?=^\[|\z)') { [regex]::Matches($Matches[1], '(?m)^\s*"?([^",\r\n]+)"?\s*,\s*4\s*,') | ForEach-Object { $_.Groups[1].Value.Trim() } })
 if ($infSvcOff.Count) {
     $svcOn = @(foreach ($n in $infSvcOff) { $x = Get-Service -Name $n -ErrorAction SilentlyContinue; if ($x -and "$($x.StartType)" -ne 'Disabled') { "$n is $($x.StartType) ($($x.Status))" } })
-    Add-Check 'Override' "Services the kit disables ($($infSvcOff.Count))" $(if ($svcOn.Count) { 'WARN' } else { 'PASS' }) $(if ($svcOn.Count) { "$($svcOn -join '; ') - something turned it back on. Disable it again in an administrator PowerShell: Set-Service <name> -StartupType Disabled; Stop-Service <name> (why each is off: docs/reference/SECURITY-BASELINE.md, 'Network exposure, sign-in and monitoring')" } else { "disabled or not present: $($infSvcOff -join ', ')" })
+    Add-Check 'Override' "Services the kit disables ($($infSvcOff.Count))" $(if ($svcOn.Count) { 'WARN' } else { 'PASS' }) $(if ($svcOn.Count) { "$($svcOn -join '; ') - something turned it back on. Disable it again in an administrator PowerShell: Set-Service <name> -StartupType Disabled; Stop-Service <name> (why each is off: https://jim-wyatt.github.io/w11kit/docs/reference/SECURITY-BASELINE.html#network-exposure-sign-in-and-monitoring)" } else { "disabled or not present: $($infSvcOff -join ', ')" })
 }
 $wantAdm = if ($infText -match '(?m)^\s*NewAdministratorName\s*=\s*"?([^"\r\n]+)"?') { $Matches[1].Trim() } else { $null }
 $wantGst = if ($infText -match '(?m)^\s*NewGuestName\s*=\s*"?([^"\r\n]+)"?') { $Matches[1].Trim() } else { $null }
@@ -657,7 +663,7 @@ Add-Check 'STIG' 'Built-in Administrator and Guest renamed and disabled' $(if ($
 $infReg = @(if ($infText -match '(?ms)^\[Registry Values\]\s*$(.*?)(?=^\[|\z)') { [regex]::Matches($Matches[1], '(?m)^\s*MACHINE\\(.+)\\([^\\=]+?)\s*=\s*4\s*,\s*(\d+)\s*$') | ForEach-Object { [pscustomobject]@{ Key = $_.Groups[1].Value; Name = $_.Groups[2].Value; Want = $_.Groups[3].Value } } })
 if ($infReg.Count) {
     $infRegBad = @(foreach ($r in $infReg) { $v = Reg "HKLM:\$($r.Key)" $r.Name; if ("$v" -ne $r.Want) { "$(Split-Path $r.Key -Leaf)\$($r.Name)=$v (want $($r.Want))" } })
-    Add-Check 'Override' "Security options the kit sets ($($infReg.Count))" $(if ($infRegBad.Count) { 'WARN' } else { 'PASS' }) $(if ($infRegBad.Count) { "$($infRegBad -join '; ') - something changed them. Re-apply the kit's policies: docs/reference/SECURITY-BASELINE.md, ""Changing a setting later""" } else { "as set: $(($infReg | ForEach-Object { "$($_.Name)=$($_.Want)" }) -join ', ') (NTLM is audited, not blocked)" })
+    Add-Check 'Override' "Security options the kit sets ($($infReg.Count))" $(if ($infRegBad.Count) { 'WARN' } else { 'PASS' }) $(if ($infRegBad.Count) { "$($infRegBad -join '; ') - something changed them. Re-apply the kit's policies: https://jim-wyatt.github.io/w11kit/docs/reference/SECURITY-BASELINE.html#changing-a-setting-later" } else { "as set: $(($infReg | ForEach-Object { "$($_.Name)=$($_.Want)" }) -join ', ') (NTLM is audited, not blocked)" })
 }
 # Two hardening values outside the policy keys (set in the image by Set-KitRegistry.ps1):
 # no automatic proxy discovery (WPAD), and the strict Authenticode signature check
@@ -756,7 +762,7 @@ $fv = if ($image) { $image.featureVersion } else { $null }
 if ($fv -and $fv.endOfServicing -and $cv.DisplayVersion -eq $fv.version) {
     $fvEnd = [datetime]::ParseExact($fv.endOfServicing, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
     $fvDays = [int][math]::Floor(($fvEnd - (Get-Date).Date).TotalDays)
-    $fvHow = 'build an ISO from a newer kit and reinstall, or lift the pin (docs/MONTHLY.md, "When this Windows version nears its end")'
+    $fvHow = 'build an ISO from a newer kit and reinstall, or lift the pin (https://jim-wyatt.github.io/w11kit/docs/MONTHLY.html#when-this-windows-version-nears-its-end)'
     if ($fvDays -lt 0) { Add-Check 'Updates' 'Feature version still gets security updates' 'FAIL' "Windows 11 $($fv.version) Pro got its last update on $($fv.endOfServicing): $fvHow" }
     elseif ($fvDays -le 90) { Add-Check 'Updates' 'Feature version still gets security updates' 'WARN' "Windows 11 $($fv.version) Pro gets updates until $($fv.endOfServicing), $fvDays days from now: $fvHow" }
     else { Add-Check 'Updates' 'Feature version still gets security updates' 'PASS' "Windows 11 $($fv.version) Pro, until $($fv.endOfServicing)" }
@@ -916,7 +922,7 @@ Add-Check 'Store/Gaming' "Home location$(if ($homeName) { " $homeName" })" $(if 
 # is recognised by its service and package name.
 $hss = @(Get-Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'HardenSystemSecurity' -or $_.DisplayName -match 'Harden System Security' })
 if ($isAdmin) { $hss += @(Get-AppxPackage -AllUsers -ErrorAction SilentlyContinue | Where-Object Name -match 'HardenSystemSecurity') }
-Add-Check 'Conflicts' 'No second hardening tool' $(if (-not $hss.Count) { 'PASS' } else { 'WARN' }) $(if ($hss.Count) { 'another hardening tool is installed; its settings may conflict with this image (docs/reference/SECURITY-BASELINE.md, "Other hardening tools"): uninstall it' } else { '' })
+Add-Check 'Conflicts' 'No second hardening tool' $(if (-not $hss.Count) { 'PASS' } else { 'WARN' }) $(if ($hss.Count) { 'another hardening tool is installed; its settings may conflict with this image (https://jim-wyatt.github.io/w11kit/docs/reference/SECURITY-BASELINE.html#other-hardening-tools): uninstall it' } else { '' })
 $mpol = try { Get-ExecutionPolicy -Scope MachinePolicy } catch { $null }
 Add-Check 'Conflicts' 'PowerShell scripts not blocked by machine policy' $(if ("$mpol" -notin 'Restricted', 'AllSigned') { 'PASS' } else { 'FAIL' }) "MachinePolicy=$mpol (Restricted blocks this validator and Enable-BitLocker)"
 $smart = Reg 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient' 'DisableSmartNameResolution'
@@ -1053,7 +1059,7 @@ try {
         Where-Object { $rmNames -contains $_.Name } | ForEach-Object Name)
     if ($isAdmin) { $back += @(Get-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Where-Object { $rmNames -contains $_.DisplayName } | ForEach-Object { "$($_.DisplayName) (provisioned)" }) }
     $back = @($back | Sort-Object -Unique)
-    Add-Check 'Apps' "Removed apps not reinstalled ($(if ($isAdmin) { 'all users' } else { $who }))" $(if ($back.Count) { 'WARN' } else { 'PASS' }) $(if ($back.Count) { ($back -join ', ') + ' - remove: docs/reference/REMOVED-APPS.md, "If a removed app comes back"' } else { '' })
+    Add-Check 'Apps' "Removed apps not reinstalled ($(if ($isAdmin) { 'all users' } else { $who }))" $(if ($back.Count) { 'WARN' } else { 'PASS' }) $(if ($back.Count) { ($back -join ', ') + ' - remove: https://jim-wyatt.github.io/w11kit/docs/reference/REMOVED-APPS.html#if-a-removed-app-comes-back' } else { '' })
 } catch { Add-Check 'Apps' 'Removed apps not reinstalled' 'WARN' "removal-manifest.json not readable: $_" }
 # Smart App Control (settings options.smartAppControl): "off" for a PC that runs its own
 # unsigned builds; "leave": the kit sets nothing, and from evaluation mode Windows switches
@@ -1113,9 +1119,9 @@ if (-not $remOffline) {
 } elseif ($null -ne $stampAge -and $stampAge -le 35) {
     Add-Check 'Backup' $offName 'PASS' "last recorded $($stampItem.LastWriteTime.ToString('yyyy-MM-dd')) ($stampAge days ago)"
 } elseif ($null -eq $stampAge -and (& $pcIsNew 35)) {
-    Add-Check 'Backup' $offName 'INFO' "none recorded yet (new install). After your first backup to an external drive (docs/MONTHLY.md, 'Offline backup'), record it in a Command Prompt: $stampCmd"
+    Add-Check 'Backup' $offName 'INFO' "none recorded yet (new install). After your first backup to an external drive (https://jim-wyatt.github.io/w11kit/docs/MONTHLY.html#offline-backup), record it in a Command Prompt: $stampCmd"
 } else {
-    Add-Check 'Backup' $offName 'WARN' "$(if ($stampItem) { "last recorded $($stampItem.LastWriteTime.ToString('yyyy-MM-dd')) ($stampAge days ago)" } else { 'none recorded' }) - copy your files to an external drive, unplug it, then record it in a Command Prompt: $stampCmd (what to copy: docs/MONTHLY.md, 'Offline backup'; to switch this reminder off: reminders.offlineBackup false in your settings)"
+    Add-Check 'Backup' $offName 'WARN' "$(if ($stampItem) { "last recorded $($stampItem.LastWriteTime.ToString('yyyy-MM-dd')) ($stampAge days ago)" } else { 'none recorded' }) - copy your files to an external drive, unplug it, then record it in a Command Prompt: $stampCmd (what to copy: https://jim-wyatt.github.io/w11kit/docs/MONTHLY.html#offline-backup; to switch this reminder off: reminders.offlineBackup false in your settings)"
 }
 
 # Remote-access tools and driver/software auto-updaters: allowed, but visible in
@@ -1144,7 +1150,7 @@ if ($braveExe) {
 $nvApp = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -match '^NVIDIA App' | Select-Object -First 1
 # settings reminders.nvidiaApp (for a PC with an NVIDIA GPU, when you want the app): false = no row
 if ($remNvidia) {
-    Add-Check 'Apps' 'NVIDIA App' $(if ($nvApp) { 'PASS' } else { 'INFO' }) $(if ($nvApp) { $nvApp.DisplayVersion } else { 'Driver is integrated; install the NVIDIA App (same or newer driver) for G-SYNC/settings (docs/reference/DRIVERS.md, section Notes per device class)' })
+    Add-Check 'Apps' 'NVIDIA App' $(if ($nvApp) { 'PASS' } else { 'INFO' }) $(if ($nvApp) { $nvApp.DisplayVersion } else { 'Driver is integrated; install the NVIDIA App (same or newer driver) for G-SYNC/settings (https://jim-wyatt.github.io/w11kit/docs/reference/DRIVERS.html, section Notes per device class)' })
 }
 
 # --- Network exposure --------------------------------------------------------
@@ -1155,7 +1161,7 @@ try {
 try {
     $fwProf = @(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction Stop)
     $fwOff = @($fwProf | Where-Object { "$($_.Enabled)" -ne 'True' } | ForEach-Object Name)
-    Add-Check 'Network' 'Firewall on for every network type' $(if ($fwProf.Count -and -not $fwOff.Count) { 'PASS' } else { 'WARN' }) "$(($fwProf | ForEach-Object { "$($_.Name): $(if ("$($_.Enabled)" -eq 'True') { 'on' } else { 'OFF' }), inbound $($_.DefaultInboundAction)" }) -join '; ')$(if ($fwOff.Count) { ' - turn it on: Windows Security > Firewall & network protection (the baseline sets it on by policy: if it is off, re-apply the kit''s policies, docs/reference/SECURITY-BASELINE.md, "Changing a setting later")' })"
+    Add-Check 'Network' 'Firewall on for every network type' $(if ($fwProf.Count -and -not $fwOff.Count) { 'PASS' } else { 'WARN' }) "$(($fwProf | ForEach-Object { "$($_.Name): $(if ("$($_.Enabled)" -eq 'True') { 'on' } else { 'OFF' }), inbound $($_.DefaultInboundAction)" }) -join '; ')$(if ($fwOff.Count) { ' - turn it on: Windows Security > Firewall & network protection (the baseline sets it on by policy: if it is off, re-apply the kit''s policies, https://jim-wyatt.github.io/w11kit/docs/reference/SECURITY-BASELINE.html#changing-a-setting-later)' })"
     # How many doors are open: enabled inbound Allow rules that apply to the connected
     # network type(s). A number to compare between reports, not a verdict.
     $cats = @($netProf | ForEach-Object { "$($_.NetworkCategory)" -replace '^DomainAuthenticated$', 'Domain' } | Sort-Object -Unique)
@@ -1208,7 +1214,7 @@ try {
     $pd = @(Get-PhysicalDisk -ErrorAction Stop | Where-Object { "$($_.BusType)" -notin 'USB', 'SD', 'MMC' })
     $pdBad = @($pd | Where-Object { "$($_.HealthStatus)" -eq 'Unhealthy' }); $pdWarn = @($pd | Where-Object { "$($_.HealthStatus)" -eq 'Warning' })
     $pdState = if ($pdBad.Count) { 'FAIL' } elseif ($pdWarn.Count) { 'WARN' } elseif ($pd.Count -and -not @($pd | Where-Object { "$($_.HealthStatus)" -ne 'Healthy' }).Count) { 'PASS' } else { 'INFO' }
-    Add-Check 'Disk' 'Disk health' $pdState "$(($pd | ForEach-Object { "$($_.FriendlyName) ($($_.MediaType), $([math]::Round($_.Size / 1GB)) GB): $($_.HealthStatus), $($_.OperationalStatus)" }) -join '; ')$(if ($pdBad.Count -or $pdWarn.Count) { ' - the disk reports a problem: back up your files NOW (docs/MONTHLY.md, section Offline backup), then check the disk with its maker''s tool and replace it' })" -Hardware
+    Add-Check 'Disk' 'Disk health' $pdState "$(($pd | ForEach-Object { "$($_.FriendlyName) ($($_.MediaType), $([math]::Round($_.Size / 1GB)) GB): $($_.HealthStatus), $($_.OperationalStatus)" }) -join '; ')$(if ($pdBad.Count -or $pdWarn.Count) { ' - the disk reports a problem: back up your files NOW (https://jim-wyatt.github.io/w11kit/docs/MONTHLY.html, section Offline backup), then check the disk with its maker''s tool and replace it' })" -Hardware
     if ($isAdmin) {
         $rel = @(foreach ($d in $pd) { $c = $d | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue; if ($c) { "$($d.FriendlyName): wear $($c.Wear) %, $($c.Temperature) C, $($c.PowerOnHours) h on, read errors $($c.ReadErrorsUncorrected), write errors $($c.WriteErrorsUncorrected)" } })
         if ($rel.Count) { Add-Check 'Disk' 'Disk reliability counters' 'INFO' "$($rel -join '; ') (empty = the disk doesn't report it; wear counts up to 100 %)" -Hardware }
@@ -1217,7 +1223,7 @@ try {
 $sysVol = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$env:SystemDrive'" -ErrorAction SilentlyContinue
 if ($sysVol -and $sysVol.Size) {
     $freePct = [math]::Round(100 * $sysVol.FreeSpace / $sysVol.Size)
-    Add-Check 'Disk' 'System drive has 15 % free' $(if ($freePct -ge 15) { 'PASS' } else { 'WARN' }) "$env:SystemDrive $([math]::Round($sysVol.FreeSpace / 1GB)) GB free of $([math]::Round($sysVol.Size / 1GB)) GB ($freePct %)$(if ($freePct -lt 15) { ' - updates, restore points and a rebuild (80 GB) need room: Settings > System > Storage > Cleanup recommendations; old ISOs and VM test files: docs/TROUBLESHOOTING.md, Freeing space' })"
+    Add-Check 'Disk' 'System drive has 15 % free' $(if ($freePct -ge 15) { 'PASS' } else { 'WARN' }) "$env:SystemDrive $([math]::Round($sysVol.FreeSpace / 1GB)) GB free of $([math]::Round($sysVol.Size / 1GB)) GB ($freePct %)$(if ($freePct -lt 15) { ' - updates, restore points and a rebuild (80 GB) need room: Settings > System > Storage > Cleanup recommendations; old ISOs and VM test files: https://jim-wyatt.github.io/w11kit/docs/TROUBLESHOOTING.html, Freeing space' })"
 }
 
 # --- Firmware and driver age (information: only the maker's site knows if there is a newer one)
@@ -1244,7 +1250,7 @@ if ($isAdmin) {
         $ls = & $logSpan 'Security'
         # Under a week of history only matters when the log is full (it wraps), on a PC older than a week
         $lsWarn = $ls.Days -lt 7 -and $ls.Full -and -not (& $pcIsNew 7)
-        Add-Check 'Logs' 'Security log reaches back 7 days' $(if ($lsWarn) { 'WARN' } elseif ($ls.Days -ge 7) { 'PASS' } else { 'INFO' }) "oldest event $($ls.Oldest.ToString('yyyy-MM-dd')) ($($ls.Days) days), $($ls.SizeMb) of $($ls.MaxMb) MB used$(if ($lsWarn) { ' - the log is full and overwrites itself in under a week, so an incident could not be traced back. Find what floods it (administrator PowerShell): Get-WinEvent -LogName Security -MaxEvents 20000 | Group-Object Id | Sort-Object Count -Descending | Select-Object -First 5  and see docs/reference/SECURITY-BASELINE.md, section Advanced audit policy' } elseif ($ls.Days -lt 7) { ' (not full yet: it simply starts there)' })"
+        Add-Check 'Logs' 'Security log reaches back 7 days' $(if ($lsWarn) { 'WARN' } elseif ($ls.Days -ge 7) { 'PASS' } else { 'INFO' }) "oldest event $($ls.Oldest.ToString('yyyy-MM-dd')) ($($ls.Days) days), $($ls.SizeMb) of $($ls.MaxMb) MB used$(if ($lsWarn) { ' - the log is full and overwrites itself in under a week, so an incident could not be traced back. Find what floods it (administrator PowerShell): Get-WinEvent -LogName Security -MaxEvents 20000 | Group-Object Id | Sort-Object Count -Descending | Select-Object -First 5  and see https://jim-wyatt.github.io/w11kit/docs/reference/SECURITY-BASELINE.html, section Advanced audit policy' } elseif ($ls.Days -lt 7) { ' (not full yet: it simply starts there)' })"
     } catch { Add-Check 'Logs' 'Security log reaches back 7 days' 'INFO' "not readable: $($_.Exception.Message)" }
 }
 try {
@@ -1360,7 +1366,7 @@ if ($PreRestart) {
     $asrBlock = @($def | Where-Object Id -eq 1121); $asrAudit = @($def | Where-Object Id -eq 1122)
     Add-Check 'Since last report' 'Attack surface reduction: blocked' 'INFO' "$($asrBlock.Count) $sinceText`: $(& $asrLine $asrBlock) (by rule ID; a rule that blocks a program you trust: Windows Security > Protection history shows which)"
     $psexecHits = @($asrAudit | Select-Object -First 1000 | Where-Object { "$((& $evData $_)['ID'])" -ieq 'd1e49aac-8f56-4280-b9ba-993a6d77406c' }).Count
-    Add-Check 'Since last report' 'Attack surface reduction: audited only' 'INFO' "$($asrAudit.Count) $sinceText`: $(& $asrLine $asrAudit); PsExec/WMI process-creation rule d1e49aac-8f56-4280-b9ba-993a6d77406c: $psexecHits (0 over a month of normal use means it could be set to Block: docs/reference/SECURITY-BASELINE.md, 'Considered, not adopted')"
+    Add-Check 'Since last report' 'Attack surface reduction: audited only' 'INFO' "$($asrAudit.Count) $sinceText`: $(& $asrLine $asrAudit); PsExec/WMI process-creation rule d1e49aac-8f56-4280-b9ba-993a6d77406c: $psexecHits (0 over a month of normal use means it could be set to Block: https://jim-wyatt.github.io/w11kit/docs/reference/SECURITY-BASELINE.html#considered-not-adopted)"
     Add-Check 'Since last report' 'Defender settings changed / tamper protection' 'INFO' "$(@($def | Where-Object Id -eq 5007).Count) configuration change(s), $(@($def | Where-Object Id -eq 5013).Count) change(s) stopped by tamper protection $sinceText$(& $capNote $def) (signature updates and builds change settings too)"
 
     # NTLM (the old sign-in protocol) is audited, not blocked: who still uses it

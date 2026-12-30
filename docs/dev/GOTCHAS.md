@@ -29,7 +29,7 @@ The kit runs on Windows PowerShell 5.1 only, because that is what every Windows 
 - **`$ErrorActionPreference = 'Stop'` plus redirected native stderr is a terminating error.**
   `reg.exe` writes "not found" to stderr, and `oscdimg` writes its progress there. Run native tools
   under a local `'Continue'` and judge them by `$LASTEXITCODE` (see `Invoke-Reg` in
-  `Set-KitRegistry.ps1`, and `Invoke-Quiet`).
+  `Set-KitRegistry.ps1`, and `Invoke-KitQuiet` in `KitCommon.ps1`).
 - **Scripts are loaded as scriptblocks**, because some PCs block `.ps1` files by Group Policy.
   `$PSScriptRoot` is then empty (pass `-KitRoot`), and `$script:` points at the caller's scope:
   don't use it for state.
@@ -84,6 +84,13 @@ The kit runs on Windows PowerShell 5.1 only, because that is what every Windows 
   'Get-FileHash' is not recognized*. (PowerShell 7 corrects the path only when it starts
   `powershell.exe` itself.) Every launcher clears `PSModulePath` after `setlocal`, and 5.1 takes
   its default.
+- **cmd.exe reads a batch file while it runs it, line by line, from the place it had reached.** A kit
+  update checks out files under a running launcher. If the launcher was replaced, cmd goes on in
+  the middle of the new file and runs whatever is there; if it was deleted, cmd stops with *The
+  batch file cannot be found* and the window closes before anyone can read it. cmd reads a
+  parenthesized block whole before it runs it, so every launcher ends in one block that holds the
+  script, the `pause` and the `exit /b`. Inside it the exit code needs delayed expansion
+  (`!errorlevel!`). `dev/Test-KitUpdate.ps1` replaces and deletes a running launcher.
 - **An elevated admin account can't see `\\wsl.localhost\...`** (that is the daily user's WSL
   session). Run the launchers from a local folder (`C:\W11Kit`).
 

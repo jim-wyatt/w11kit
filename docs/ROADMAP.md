@@ -29,10 +29,7 @@ What stays: Windows 11 Pro only, supported hardware only, your own licence, the 
 
 ## Next
 
-- **Refuse an unsupported PC with a clear reason**, before anything is downloaded, and **one
-  launcher at the top** of the kit folder instead of five.
-- **Fixes that change the image:** a recovery partition large enough for future WinRE updates,
-  and `winget` working on the installed PC.
+- **`winget` working on the installed PC**, for every account and window it can be started from.
 - **The last checks on real hardware**, at the reference PC's next reinstall: turning BitLocker
   on with the kit's own script, and restoring the build inputs from the stick
   ([A release is proven by the VM test](dev/DECISIONS.md#a-release-is-proven-by-the-vm-test)).
@@ -43,8 +40,6 @@ What stays: Windows 11 Pro only, supported hardware only, your own licence, the 
 - **More hardware.** Profiles for an Intel desktop, a laptop, and a PC with Wi-Fi only, each with
   a report from a real install ([Contributing a hardware profile](../.github/CONTRIBUTING.md#contributing-a-hardware-profile)).
 - **Tests for the PowerShell logic** in the public lint workflow (the Python logic has them).
-- **One shared helper file** for functions several scripts carry today, and one profile schema
-  instead of two.
 - **A "this kit is stale" signal**, and a list of every input of a build (an SBOM-style record).
 - **A check of the build PC**: Smart App Control's state, before a build starts.
 

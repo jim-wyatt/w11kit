@@ -6,14 +6,16 @@
 #
 #   windows  Windows PowerShell 5.1's parser on every *.ps1 (what the kit runs on),
 #            dev/Test-KitUpdate.ps1 (the updater against real signed tags),
+#            dev/Test-KitHardware.ps1 (Windows 11's processor rule),
+#            dev/Test-KitFirstRun.ps1 (the first build's questions and checklist),
+#            dev/Test-Profiles.ps1 (every profile with the build's Test-KitProfile),
 #            PSScriptAnalyzer (pinned; errors fail, warnings listed),
 #            every config/*.json (the baseline pins in config/baselines too) and
 #            profiles/*/profile.json parses,
 #            config/autounattend.xml is well-formed XML
 #   linux    python3 -m py_compile, bash -n, shellcheck (warnings and errors fail;
 #            notes don't), zizmor and actionlint on the workflows, Bandit on the Python
-#            (each pinned by hash; any finding fails), dev/Test-Profiles.py (profile
-#            schema, docs/reference/PROFILES.md), dev/Test-Units.py,
+#            (each pinned by hash; any finding fails), dev/Test-Units.py,
 #            dev/Test-DocLinks.py (relative Markdown links and #anchors), then the whole
 #            syntax gate as a contributor runs it
 name: lint
@@ -63,6 +65,24 @@ jobs:
         run: |
           $ProgressPreference = 'SilentlyContinue'
           & ([scriptblock]::Create([IO.File]::ReadAllText("$PWD\dev\Test-KitUpdate.ps1"))) -KitRoot "$PWD"
+          exit $LASTEXITCODE
+
+      - name: Windows 11's processor rule (dev/Test-KitHardware.ps1)
+        shell: powershell
+        run: |
+          & ([scriptblock]::Create([IO.File]::ReadAllText("$PWD\dev\Test-KitHardware.ps1"))) -KitRoot "$PWD"
+          exit $LASTEXITCODE
+
+      - name: The first build's questions and checklist (dev/Test-KitFirstRun.ps1)
+        shell: powershell
+        run: |
+          & ([scriptblock]::Create([IO.File]::ReadAllText("$PWD\dev\Test-KitFirstRun.ps1"))) -KitRoot "$PWD"
+          exit $LASTEXITCODE
+
+      - name: Hardware profiles (dev/Test-Profiles.ps1)
+        shell: powershell
+        run: |
+          & ([scriptblock]::Create([IO.File]::ReadAllText("$PWD\dev\Test-Profiles.ps1"))) -KitRoot "$PWD"
           exit $LASTEXITCODE
 
       - name: PSScriptAnalyzer (security and correctness rules)
@@ -163,9 +183,6 @@ jobs:
       - name: Bandit (the Python's security; any finding fails, skips in dev/bandit.yaml)
         run: |
           "$RUNNER_TEMP/lint/bin/bandit" -q -c dev/bandit.yaml -r scripts dev
-
-      - name: Hardware profiles (dev/Test-Profiles.py)
-        run: python3 dev/Test-Profiles.py
 
       - name: Unit tests of the Python logic (dev/Test-Units.py)
         run: python3 dev/Test-Units.py

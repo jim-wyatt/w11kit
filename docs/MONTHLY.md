@@ -111,7 +111,7 @@ stick ([Secure Boot certificates](reference/SECURITY-BASELINE.md#secure-boot-202
 
 1. **If the kit is not on this PC yet,** put it back first:
    [getting the kit back](AFTER-INSTALL.md#getting-the-kit-back).
-2. **Build.** Double-click `C:\W11Kit\Run-Build.cmd`. It takes the profile that fits this PC.
+2. **Build.** Start `C:\W11Kit\Start-W11Kit.cmd` and type `4` (`Run-Build.cmd`). It takes the profile that fits this PC.
 
    - Answer `y` to `Update the kit to its newest signed release first? [y/N]`. The update brings this month's list
      of Windows updates with it.
@@ -119,7 +119,7 @@ stick ([Secure Boot certificates](reference/SECURITY-BASELINE.md#secure-boot-202
    - If your hardware or drivers changed, run the harvest first
      ([step 6](GUIDE.md#step-6-collect-the-drivers)).
 3. **Test.** Answer `Y` to `Test this ISO in a virtual machine now (about 30 minutes)? [Y/n]`
-   at the end of the build, or run `C:\W11Kit\Run-VmTest.cmd` later. Go on only after
+   at the end of the build, or type `5` (`Run-VmTest.cmd`) in the menu later. Go on only after
    `RESULT: PASS`.
 4. **Save the two new one-time passwords** with the ISO's name
    ([how](GUIDE.md#save-the-two-passwords-now)). Every build makes new ones.

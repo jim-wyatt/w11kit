@@ -29,7 +29,7 @@ Do this on the PC you reinstall, before you reinstall it. In a Command Prompt, o
 double-click:
 
 ```text
-C:\W11Kit\New-Profile.cmd
+C:\W11Kit\launchers\New-Profile.cmd
 ```
 
 Approve the UAC prompt. The launcher runs as administrator because, after the first build, only
@@ -54,7 +54,7 @@ Then:
 1. **Review the file.** Remove vendors of peripherals from `drivers.providers`
    ([DRIVERS](DRIVERS.md#curation-rules)) and set `firmwareHints`. For a fixed computer name, set
    `computerName` in [your settings](CONFIGURATION.md#your-settings), or here.
-2. **Build** with `C:\W11Kit\Run-Build.cmd`, on this PC. It takes the profile by itself, because
+2. **Build** with `C:\W11Kit\launchers\Run-Build.cmd`, on this PC. It takes the profile by itself, because
    its `match` fits this PC, and offers to collect the drivers
    ([guide, step 8](../GUIDE.md#step-8-build-the-iso)).
 

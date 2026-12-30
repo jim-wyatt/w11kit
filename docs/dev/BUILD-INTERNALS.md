@@ -385,14 +385,18 @@ a scriptblock and pass `-KitRoot`, because `$PSScriptRoot` is empty then.
 
 | Script | Runs on | Elevated | Does |
 |---|---|---|---|
+| `Start-W11Kit.cmd` → `scripts\Start-KitMenu.ps1` | build PC | no | The menu: starts the launchers in `launchers\` ([why](DECISIONS.md#one-launcher-at-the-top)) |
 | `Run-Prepare.cmd` → `scripts\Prepare-BuildPc.ps1` | build PC | yes | Checks the PC and offers to install the build tools and Hyper-V. `-ForBuild` is the mode `Run-Build.cmd` uses |
 | `scripts\Install-BuildTools.ps1` | build PC | yes (`-Check`: no) | Installs the missing build tools from the installers pinned in `config\installers.json`, SHA-256 and signer checked |
-| `New-Profile.cmd` → `scripts\New-HardwareProfile.ps1` | the PC you reinstall | by the launcher (the script needs none) | Writes `profiles\<id>\profile.json` from the running Windows |
+| `New-Profile.cmd` → `scripts\New-HardwareProfile.ps1` | the PC you reinstall | by the launcher (the script needs none) | Checks Windows 11's hardware requirements, then writes `profiles\<id>\profile.json` from the running Windows; makes none for a PC that fails one |
 | `Run-Harvest.cmd` → `scripts\Invoke-DriverHarvest.ps1` | the PC you reinstall | yes | Exports the drivers and curates the set for a profile ([DRIVERS](../reference/DRIVERS.md#harvest)) |
 | `scripts\New-DriverInventory.ps1` | any PC | no | Device-to-driver inventory; called by the harvest |
+| `scripts\KitCommon.ps1` | (library) | | Small helpers several scripts share: the elevation test, a native tool under a local `'Continue'`, a file's SHA-256, and the search for a validly signed `oscdimg`. The build copies it into `BuildInputs\` next to `Restore-BuildInputs.ps1` and `Install-BuildTools.ps1`, which load it from there |
 | `scripts\KitProfile.ps1` | (library) | | Resolves and validates profiles, for the build and the harvest |
 | `scripts\KitSettings.ps1` | (library) | | Reads and checks the settings, draws the built-in accounts' names, and makes the settings-dependent files the build stages |
 | `scripts\KitAcl.ps1` | (library) | | The [folder lock](#folder-lock) and its read-back |
+| `scripts\KitHardware.ps1` | (library) | | Windows 11's hardware requirements on this PC, by Microsoft's rules ([why](DECISIONS.md#supported-windows-11-hardware-only)), for `Run-Prepare.cmd`, `Run-Build.cmd` and `New-Profile.cmd` |
+| `scripts\KitFirstRun.ps1` | (library) | | Finds the source ISO; accepts one the kit doesn't know, asks for the settings most people change and writes both files, for `Run-Build.cmd`; the GO / CHECK / NO table of `Run-Prepare.cmd` |
 | `scripts\Invoke-KitLauncher.ps1` | (library) | | The launchers' common part: elevation, argument passing, and `Run-Build.cmd`'s questions |
 | `Run-Build.cmd` → `scripts\Build-Iso.ps1` | build PC | yes (`-Preflight`: no) | The build ([Build steps](#build-steps)) |
 | `scripts\Set-KitRegistry.ps1` | build PC and installed PC | yes | Every registry value the kit sets, offline and online; `-ListOnly` prints them |
@@ -408,26 +412,32 @@ a scriptblock and pass `-KitRoot`, because `$PSScriptRoot` is empty then.
 | `payload\Apply-Policy.ps1` | installed PC | yes | Baselines, overrides and kit policies into local Group Policy with Windows' own tools, and the read-back ([How the baselines are applied](../reference/SECURITY-BASELINE.md#how-the-baselines-are-applied)) |
 | `payload\Merge-AuditPolicy.ps1` | installed PC | yes | Builds the one merged audit policy file |
 | `payload\New-AdminBrowserPolicy.ps1` | installed PC | yes | The AppLocker policy that keeps administrators from running browsers |
+| `payload\Resize-RecoveryPartition.ps1` | installed PC | yes | Makes room on the recovery partition ([Recovery](../reference/CONFIGURATION.md#recovery)) |
 | `payload\Test-InstalledPc.ps1` (`Validate-Pc.cmd`) | installed PC | yes (fewer rows without) | The validator |
 | `payload\Enable-BitLockerLocal.ps1` (`Enable-BitLocker.cmd`) | installed PC | yes | BitLocker with a recovery key you keep yourself |
 | `dev/Test-KitSyntax.sh` | a contributor's WSL | no | The [syntax gate](TESTING.md#syntax-gate) |
-| `dev/Test-Profiles.py` | any Python | no | Checks every `profile.json` against the rules of `KitProfile.ps1` |
-| `dev/Test-DocLinks.py` | any Python | no | Checks every relative Markdown link and `#anchor`; part of the syntax gate |
+| `dev/Test-KitFirstRun.ps1` | Windows PowerShell 5.1 | no | Tests `KitFirstRun.ps1` in a throwaway kit folder, with scripted answers; the syntax gate runs it |
+| `dev/Test-KitHardware.ps1` | Windows PowerShell 5.1 | no | Unit test of the processor rule in `KitHardware.ps1`, with known processors; in the lint workflows |
+| `dev/Test-Profiles.ps1` | Windows PowerShell 5.1 | no | Checks every `profile.json` with `KitProfile.ps1`'s own `Test-KitProfile`, and tests that function one rule at a time; in the syntax gate and the lint workflows |
+| `dev/Test-DocLinks.py` | any Python | no | Checks every relative Markdown link and `#anchor`, and every link to the website; part of the syntax gate |
 | `dev/Export-Public.sh` | a maintainer's shell | no | [The public export](MAINTAINING.md#the-public-export) |
 
 ## Repository layout
 
 ```
-Run-Prepare.cmd  New-Profile.cmd  Run-Harvest.cmd  Run-Build.cmd  Run-VmTest.cmd
-           the launchers: they elevate themselves and work where a policy blocks .ps1 files
+Start-W11Kit.cmd   the menu: the one file to double-click
+launchers/ Run-Prepare, New-Profile, Run-Harvest, Run-Build, Run-VmTest, Collect-Diagnostics (.cmd):
+           they elevate themselves and work where a policy blocks .ps1 files
 profiles/  hardware profiles: legion-t5 (the reference), generic, and yours
 scripts/   what a user's build runs: Prepare-BuildPc, Install-BuildTools, New-HardwareProfile,
            KitProfile, KitSettings, Invoke-DriverHarvest, New-DriverInventory, Build-Iso,
            Set-KitRegistry, Test-OfflineImage, Test-IsoInHyperV, Get-Updates.py,
            Get-Baselines.py, Get-Installers.py, Import-Baseline.py, kitfetch.py,
-           Restore-BuildInputs, KitAcl, Invoke-KitLauncher, Invoke-CiJobStart (a CI job's start)
+           Restore-BuildInputs, KitAcl, KitCommon, KitFirstRun, KitHardware, Invoke-KitLauncher,
+           Start-KitMenu, Invoke-CiJobStart (a CI job's start)
 payload/   what the image carries in C:\ProgramData\W11Kit: PostInstall, Apply-Policy,
-           Merge-AuditPolicy, New-AdminBrowserPolicy, Test-InstalledPc (the validator),
+           Merge-AuditPolicy, New-AdminBrowserPolicy, Resize-RecoveryPartition,
+           Test-InstalledPc (the validator),
            Enable-BitLockerLocal, their two launchers, Sysmon-Config.xml
 config/    settings.defaults.json   the kit's defaults (yours: settings.local.json, untracked)
            source-iso.json          accepted source ISOs (yours: source-iso.local.json, untracked)
@@ -438,7 +448,7 @@ config/    settings.defaults.json   the kit's defaults (yours: settings.local.js
            autounattend.xml         the answer file template
            removal-manifest.json  image.json  LayoutModification.json  wslconfig
            vm-expected.json         validator rows expected to fail in a VM
-dev/       maintainer tooling: Test-KitSyntax.sh, Test-Profiles.py, Test-Units.py, Test-KitUpdate.ps1,
+dev/       maintainer tooling: Test-KitSyntax.sh, Test-Profiles.ps1, Test-Units.py, Test-KitUpdate.ps1,
            Test-DocLinks.py, Export-Public.sh (and its gitleaks.toml), Land-Release.sh,
            Publish-Next.sh, Get-ReleaseEvidence.py, bandit.yaml; fuzz/ (the parsers' fuzz harnesses)
 docs/      GUIDE, AFTER-INSTALL, MONTHLY, TROUBLESHOOTING, GLOSSARY; reference/; dev/

@@ -24,7 +24,8 @@ power user can follow. That is the direction, not today's state: what works now 
 planned is in [Where this is going](#where-this-is-going).
 
 **New here?** [Is this for you?](#is-this-for-you) · [What it costs](#what-it-costs) ·
-[Start with the guide](docs/GUIDE.md). Read the box below first.
+[Start with the guide](docs/GUIDE.md). Read the box below first. All of the documentation is
+easier to read on the website: <https://jim-wyatt.github.io/w11kit/>.
 
 > **Important: read before you use this**
 >
@@ -105,6 +106,9 @@ Your first build, step by step, from downloading the kit to a checked, encrypted
 don't know are in the [glossary](docs/GLOSSARY.md). If something doesn't look as described, see
 [troubleshooting](docs/TROUBLESHOOTING.md).
 
+In the kit folder there is one file to double-click: **`Start-W11Kit.cmd`**, a menu of the steps
+([the launchers](docs/reference/BUILD-OPTIONS.md#the-launchers)).
+
 ## What you get
 
 - **Windows 11 Pro 26H2** with the month's updates built in
@@ -126,6 +130,9 @@ don't know are in the [glossary](docs/GLOSSARY.md). If something doesn't look as
 - **Checked three times**: the build reads the finished image back before it writes the ISO; a
   hands-off test install in a virtual machine must end in `RESULT: PASS`; and *Validate PC* on the
   installed PC checks about 150 rows covering several hundred settings.
+
+**Reproducible** here means the same inputs and the same configuration, not a bit-for-bit identical
+ISO ([what you can repeat](.github/SECURITY.md#what-reproducible-means-here)).
 
 What one PC model needs (drivers, device checks, sleep and wake, licence source) is in a small
 **hardware profile** ([profiles](docs/reference/PROFILES.md)). Your own choices (time zone,
@@ -201,6 +208,8 @@ the PC it runs on: [Secure Boot 2023 certificates](docs/reference/SECURITY-BASEL
 | **Expected to work, unproven** | A real install on other models. Intel CPUs. Intel or AMD graphics. Laptops. PCs with Wi-Fi only (the install expects a network cable). A `hibernate` profile on a PC that only supports Modern Standby |
 | **Not supported** | Display languages other than English (`en-US`, `en-GB`) for now ([why](docs/reference/CONFIGURATION.md#another-language)). ARM64 PCs. Windows 11 Home (as the build PC or as the installed edition). A Windows 10 build PC, for now (it is [planned](#where-this-is-going)). Dual boot. PCs managed by an employer or school. Upgrading an existing install in place |
 
+Every PC it was tried on, with what was done: [compatibility](docs/COMPATIBILITY.md).
+
 Installed it on another model? A [hardware profile](.github/CONTRIBUTING.md#contributing-a-hardware-profile)
 with your report helps the next person.
 
@@ -225,6 +234,8 @@ Bugs: open an issue. Security problems: follow [SECURITY.md](.github/SECURITY.md
 
 ## Documentation
 
+The same pages as a website, with a menu: <https://jim-wyatt.github.io/w11kit/>.
+
 **Do it**
 
 | | |
@@ -234,6 +245,7 @@ Bugs: open an issue. Security problems: follow [SECURITY.md](.github/SECURITY.md
 | [Monthly routine](docs/MONTHLY.md) | Backup, BIOS check, *Validate PC*, a fresh ISO |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | What you see, what it means, what to do |
 | [Glossary](docs/GLOSSARY.md) | Every term in plain words |
+| [Compatibility](docs/COMPATIBILITY.md) | Which PCs it has been tried on |
 
 **Understand it**
 

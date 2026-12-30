@@ -7,3 +7,5 @@ config/source-iso.local.json
 # The kit's work folder: everything it downloads or makes (updates, drivers, ISOs, logs,
 # the passwords file). Never run 'git clean -x' or '-X' in the kit folder: it would delete it.
 /work/
+# A local build of the website (docs/dev/MAINTAINING.md, "The website")
+/_site/

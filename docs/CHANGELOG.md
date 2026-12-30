@@ -5,6 +5,81 @@ Notable changes to W11Kit, newest first. What the kit is and how to use it:
 
 ## Unreleased
 
+**Breaking**
+
+- **The launchers moved to the `launchers\` folder**, with the same names and options. If you start
+  one from a shortcut or a script, change its path, for example to
+  `C:\W11Kit\launchers\Run-Prepare.cmd`.
+- **When you update from 0.1.4-beta or older, the window closes by itself** right after the update,
+  because the update removes the `Run-Build.cmd` that is running. The update is complete: open the kit
+  folder and start `Start-W11Kit.cmd`. This happens once.
+
+**Changes**
+
+- **Run-Prepare.cmd says in four lines whether you can go on.** After its checks it prints `GO`,
+  `CHECK` or `NO` for building here, testing here, reinstalling this PC and the Windows ISO. New
+  checks: a Windows 11 Pro licence, Microsoft's 2023 Secure Boot certificate in the firmware, the
+  downloaded ISO, and a warning below the 150 GB a whole first build needs
+  ([the checks](reference/BUILD-OPTIONS.md#run-preparecmd)).
+- **Run-Build.cmd writes your two files for you.** For a Windows ISO the kit doesn't know, it asks for
+  the SHA-256 on Microsoft's page, compares it and saves the ISO as accepted. Without a settings
+  file, it offers to set the account names, the PC name and the gaming tweaks
+  ([the questions](reference/BUILD-OPTIONS.md#what-run-buildcmd-asks)).
+- **The download scripts say who they are.** They send `W11Kit` as their User-Agent instead of posing
+  as a browser.
+- **New pages and sections:** [which PCs the kit was tried on](COMPATIBILITY.md), what a reviewer
+  checks in a hardware profile, and [what *reproducible* means here](../.github/SECURITY.md#what-reproducible-means-here).
+- **One file to double-click: `Start-W11Kit.cmd`.** It opens a menu of the kit's steps, in order, and
+  starts the launchers for you. The other launchers are no longer at the top ([why](dev/DECISIONS.md#one-launcher-at-the-top)).
+- **A kit update can't disturb the launcher that runs it.** When an update replaced a launcher while
+  it was running, Windows could go on in the middle of the new file. The launchers are now read
+  whole before they start. Regression test: `dev/Test-KitUpdate.ps1` replaces and deletes a running
+  launcher.
+- **One public commit a week for the update check.** The weekly look for newer Windows updates,
+  out-of-band ones included, now leaves a line on the public branch `next`, also when there is nothing
+  new ([MAINTAINING](dev/MAINTAINING.md#monthly-move-the-pins)).
+- **Shared helpers in one file.** The search for a validly signed `oscdimg`, the elevation
+  test, the SHA-256 helper and the quiet native-tool wrapper were copied in several scripts; they
+  are now in `scripts\KitCommon.ps1`. The ISO's `BuildInputs\` folder carries it next to
+  `Restore-BuildInputs.ps1` and `Install-BuildTools.ps1`, which load it from there. Nothing the
+  scripts do changes.
+- **One profile check.** The syntax gate and the lint workflows now check the hardware profiles
+  with `Test-KitProfile`, the function the build runs, instead of a second copy of its rules in
+  Python. `dev/Test-Profiles.py` is gone; `dev/Test-Profiles.ps1` replaces it and also tests each
+  rule ([Syntax gate](dev/TESTING.md#syntax-gate)).
+- **The recovery partition gets room for Windows RE updates.** Setup's default recovery
+  partition leaves less than the 250 MB free Microsoft asks for, and Windows RE updates then fail
+  with `0x80070643`. First-boot setup now enlarges it by 250 MB when needed, following Microsoft's
+  KB5028997 (`payload/Resize-RecoveryPartition.ps1`,
+  [Recovery](reference/CONFIGURATION.md#recovery)), and the validator warns while there is less
+  than 250 MB free. Regression test: the Hyper-V VM test now starts from a recovery partition of
+  Setup's size (about 933 MB), so it fails unless the resize ran.
+- **The kit's messages point to the website.** Where the build, the launcher, the validator or
+  first-boot setup names a page of the documentation, it now gives its address on the website,
+  with the section: <https://jim-wyatt.github.io/w11kit/>. The same pages stay in the kit folder
+  under `docs\`. The syntax gate checks each of those links against the page's headings.
+- **The kit refuses a PC that can't run Windows 11.** `Run-Prepare.cmd` now reports Windows 11's
+  hardware requirements for this PC (processor, TPM 2.0, Secure Boot, memory, system drive), with
+  what each protects and what to do. `Run-Build.cmd` stops before any download when it would build
+  for this PC and this PC fails one, and `New-Profile.cmd` makes no profile for it. The checks are
+  the ones Microsoft's hardware readiness script makes; the kit bypasses none of them
+  ([why](dev/DECISIONS.md#supported-windows-11-hardware-only),
+  [what to do](TROUBLESHOOTING.md#windows-11s-hardware-requirements)). Building for another PC
+  (`-Profile`) is unchanged.
+
+## 0.1.4-beta: the documentation as a website (2026-12-14)
+
+Nothing in this release changes the image or how you build: update the kit and build as before.
+
+**Windows build:** unchanged, 26300.10253. The image inputs are the same as 0.1.3-beta's (the
+same [image-input hash](dev/MAINTAINING.md#the-image-input-hash)), so its build and Hyper-V VM
+test evidence (`RESULT: PASS` for the `legion-t5` and `generic` profiles) applies to this
+release too.
+
+- **The documentation is also a website**, at <https://jim-wyatt.github.io/w11kit/>: a front
+  page, a menu, and the same Markdown files as its pages. It sets no cookies and loads nothing
+  from other servers ([The website](dev/MAINTAINING.md#the-website)).
+
 ## 0.1.3-beta: CI that proves more, signed release commits (2026-12-13)
 
 Nothing in this release changes how you build: update the kit and build as before.

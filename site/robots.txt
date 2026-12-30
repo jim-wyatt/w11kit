@@ -1,0 +1,10 @@
+---
+layout: null
+permalink: /robots.txt
+sitemap: false
+---
+# W11Kit's website: every page may be indexed.
+User-agent: *
+Allow: /
+
+Sitemap: {{ '/sitemap.xml' | absolute_url }}

@@ -157,7 +157,9 @@ $UpdatesRoot = Join-Path $WorkRoot 'updates'                # scripts\Get-Update
 # The harvest's archive of the export folder (<work>\DriverExport\_Curated -> <work>\DriverExport.zip)
 $driverZip = "$(Split-Path $DriverRoot -Parent).zip"
 
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+# Shared helpers (Test-KitAdmin, Find-KitOscdimg, ...): scripts\KitCommon.ps1
+. ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $KitRoot 'scripts\KitCommon.ps1'))))
+$isAdmin = Test-KitAdmin
 if (-not $isAdmin -and -not $Preflight) { throw 'Run elevated (use Run-Build.cmd).' }
 
 if ([Environment]::OSVersion.Version.Build -lt 26100) {
@@ -297,7 +299,7 @@ $above = @(foreach ($lp in $lockPlan) {
     if (@($lockPlan | Where-Object { $_.SkipDirs -contains $lp.Path }).Count) { continue }
     Test-KitPathParents $lp.Path
 }) | Sort-Object -Unique
-foreach ($a in $above) { Write-Warning "$a, so that account could replace the locked build folder in it as a whole. Keep the kit in a folder of its own directly under the drive, such as C:\W11Kit (docs\dev\BUILD-INTERNALS.md, 'Folder lock')." }
+foreach ($a in $above) { Write-Warning "$a, so that account could replace the locked build folder in it as a whole. Keep the kit in a folder of its own directly under the drive, such as C:\W11Kit (https://jim-wyatt.github.io/w11kit/docs/dev/BUILD-INTERNALS.html#folder-lock)." }
 # git as administrator on the kit: only this exact clone is trusted (never a wildcard
 # safe.directory, which would also trust a .git planted anywhere). Locked, the kit is owned
 # by Administrators, which Git for Windows accepts for an elevated administrator anyway.
@@ -553,25 +555,6 @@ function Install-AdkDeploymentTools {
     if (-not $r.Count -or $r[0].State -notin 'OK', 'INSTALLED') { throw "Windows ADK Deployment Tools not installed: $($r[0].Detail) (log in $WorkRoot\logs)" }
 }
 
-function Find-Oscdimg {
-    # A copy restored from an ISO's BuildInputs (no ADK install), then the ADK, then PATH; each
-    # only if validly signed by exactly the ADK's pinned signer (config\installers.json 'adk'),
-    # not just any Microsoft-signed program renamed oscdimg.exe.
-    $signer = try { "$(([IO.File]::ReadAllText((Join-Path $KitRoot 'config\installers.json')) | ConvertFrom-Json).adk.signer)" } catch { '' }
-    if (-not $signer) { $signer = 'CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US' }
-    $local = Join-Path $WorkRoot 'tools\Oscdimg\oscdimg.exe'
-    $c = @($local,
-        "${env:ProgramFiles(x86)}\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe",
-        "$env:ProgramFiles\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe",
-        (Get-Command oscdimg.exe -ErrorAction SilentlyContinue).Source) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
-    foreach ($x in $c) {
-        $sig = Get-AuthenticodeSignature -LiteralPath $x
-        if ($sig.Status -eq 'Valid' -and "$($sig.SignerCertificate.Subject)" -ceq $signer) { return $x }
-        Write-Warning "Ignoring ${x}: not validly signed by '$signer' (status $($sig.Status), signer '$($sig.SignerCertificate.Subject)')."
-    }
-    return $null
-}
-
 # Self-hosting: the build's own inputs go into the ISO so the reinstalled PC can
 # rebuild itself (scripts\Restore-BuildInputs.ps1 puts them back). FAT32 can't
 # hold a file over 4 GB, so each file is split into parts; one pass both copies
@@ -668,7 +651,7 @@ function New-BuildInputs([string]$Dir, [long]$PartSize = 3.5GB) {
         $files.Add([ordered]@{ dest = $it.Dest; size = $len; sha256 = $hash; parts = $parts.ToArray() })
     }
     Remove-Item $bundle -Force
-    Copy-Item (Join-Path $KitRoot 'scripts\Restore-BuildInputs.ps1'), (Join-Path $KitRoot 'scripts\Restore-BuildInputs.cmd'), (Join-Path $KitRoot 'scripts\Install-BuildTools.ps1'), (Join-Path $KitRoot 'config\installers.json') $Dir -Force
+    Copy-Item (Join-Path $KitRoot 'scripts\Restore-BuildInputs.ps1'), (Join-Path $KitRoot 'scripts\Restore-BuildInputs.cmd'), (Join-Path $KitRoot 'scripts\Install-BuildTools.ps1'), (Join-Path $KitRoot 'scripts\KitCommon.ps1'), (Join-Path $KitRoot 'config\installers.json') $Dir -Force
     # .ToArray(): @(<List>) inside an [ordered] literal throws "Argument types do not match" in PS 5.1
     # layout 2: every dest lies in work\ under the restored kit folder
     [ordered]@{ built = (Get-Date).ToString('s'); kitRevision = $kitRevision; layout = 2; localFiles = $localRel.ToArray(); files = $files.ToArray() } |
@@ -680,17 +663,9 @@ function New-BuildInputs([string]$Dir, [long]$PartSize = 3.5GB) {
 
 # --- Pre-flight (before any prompt) ------------------------------------------
 if (-not $SourceIso) {
-    # <work>\source first (where Restore-BuildInputs puts the ISO an install stick carries),
-    # then every profile's Downloads folder, Public included: elevation may run as a
-    # different (admin) account than the one that downloaded the ISO. The newest file
-    # wins; of two equally new ones, the first found (work\source).
-    $isoDirs = @(Join-Path $WorkRoot 'source') + @(Get-ChildItem "$env:SystemDrive\Users" -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'Downloads' })
-    $newestIso = $null
-    foreach ($d in $isoDirs) {
-        foreach ($f in @(Get-ChildItem -LiteralPath $d -File -Filter '*.iso' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(Windows11|Win11).*\.iso$' })) {
-            if (-not $newestIso -or $f.LastWriteTime -gt $newestIso.LastWriteTime) { $newestIso = $f }
-        }
-    }
+    # <work>\source, then every user's Downloads folder; the newest file wins (scripts\KitFirstRun.ps1)
+    . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $KitRoot 'scripts\KitFirstRun.ps1'))))
+    $newestIso = Find-KitSourceIso $WorkRoot
     if ($newestIso) { $SourceIso = $newestIso.FullName }
 }
 $problems = New-Object System.Collections.Generic.List[string]
@@ -850,7 +825,8 @@ if ($blIds.Count -and $blList.Count -eq $blIds.Count) {
 foreach ($f in 'config\autounattend.xml', 'config\settings.defaults.json', 'scripts\Set-KitRegistry.ps1', 'config\removal-manifest.json', 'config\image.json', 'config\LayoutModification.json',
                'config\wslconfig', 'config\baseline-overrides.txt', 'config\baseline-overrides.inf', 'config\baseline-overrides-audit.csv', 'payload\PostInstall.ps1',
                'payload\Test-InstalledPc.ps1', 'payload\Enable-BitLockerLocal.ps1', 'payload\Enable-BitLocker.cmd', 'payload\Validate-Pc.cmd',
-               'payload\Merge-AuditPolicy.ps1', 'payload\New-AdminBrowserPolicy.ps1', 'payload\Apply-Policy.ps1', 'payload\Invoke-ScheduledValidation.ps1') {
+               'payload\Merge-AuditPolicy.ps1', 'payload\New-AdminBrowserPolicy.ps1', 'payload\Apply-Policy.ps1', 'payload\Invoke-ScheduledValidation.ps1',
+               'payload\Resize-RecoveryPartition.ps1') {
     Check $f (Test-Path (Join-Path $KitRoot $f)) ''
 }
 try { $null = [xml](Get-Content -Raw (Join-Path $KitRoot 'config\autounattend.xml')); $tplOk = $true } catch { $tplOk = $false }
@@ -893,7 +869,7 @@ if (-not $Use2011BootManager) {
     try {
         $sbDbText = [Text.Encoding]::ASCII.GetString((Get-SecureBootUEFI -Name db -ErrorAction Stop).Bytes)
         if ($sbDbText -match 'Windows UEFI CA 2023') { Check 'This PC''s firmware trusts the stick''s boot manager (Windows UEFI CA 2023)' $true "in the Secure Boot database$otherPc" }
-        else { Write-Host "  [NOTE] This PC's firmware does not trust the 2023 certificate the stick's boot manager is signed with: with Secure Boot on, the stick will not start here (Secure Boot violation). Before reinstalling: update the BIOS from the PC maker's site, or let Windows add the certificate (docs\TROUBLESHOOTING.md, 'Secure Boot violation'), then run the pre-flight again. -Use2011BootManager builds media this firmware starts today; Microsoft's 2011 certificate behind it is valid only until 2026-10-19.$otherPc" -ForegroundColor Yellow }
+        else { Write-Host "  [NOTE] This PC's firmware does not trust the 2023 certificate the stick's boot manager is signed with: with Secure Boot on, the stick will not start here (Secure Boot violation). Before reinstalling: update the BIOS from the PC maker's site, or let Windows add the certificate (https://jim-wyatt.github.io/w11kit/docs/TROUBLESHOOTING.html#installing), then run the pre-flight again. -Use2011BootManager builds media this firmware starts today; Microsoft's 2011 certificate behind it is valid only until 2026-10-19.$otherPc" -ForegroundColor Yellow }
     } catch { Write-Host "  [NOTE] Could not read this PC's Secure Boot database ($($_.Exception.Message)): whether its firmware starts a stick signed with Windows UEFI CA 2023 is not known. A PC without UEFI Secure Boot (or with it off) starts the stick either way.$otherPc" -ForegroundColor Yellow }
 } else { Write-Host '  [NOTE] -Use2011BootManager: the media is signed with Microsoft''s 2011 certificate, which is valid only until 2026-10-19: Microsoft signs no new boot managers with it after that, and a PC that has revoked it will not start this stick.' -ForegroundColor Yellow }
 # Free space for the build itself, on top of its inputs already on the PC (source ISO,
@@ -903,7 +879,7 @@ if (-not $Use2011BootManager) {
 $needGb = if ($withInputs) { 80 } else { 40 }
 $freeGb = [math]::Round((Get-PSDrive ($WorkRoot.Substring(0, 1))).Free / 1GB)
 Check 'Free space' ($freeGb -ge $needGb) "$freeGb GB on $($WorkRoot.Substring(0,2)) (need $needGb$(if ($withInputs) { ' with the build inputs; 40 for a -TestBuild or with -NoBuildInputs' }))"
-$oscdimg = Find-Oscdimg
+$oscdimg = Find-KitOscdimg -WorkRoot $WorkRoot -Signer (Get-KitAdkSigner (Join-Path $KitRoot 'config\installers.json'))
 $adkLocal = Join-Path $WorkRoot 'tools\adksetup.exe'
 if ($oscdimg) { Check 'ISO tool (oscdimg)' $true $oscdimg }
 else { Write-Host "  [NOTE] ISO tool (oscdimg) not installed yet: the build installs Windows ADK Deployment Tools first$(if (Test-Path $adkLocal) { ' from ' + $adkLocal } else { ' (download from Microsoft)' })." -ForegroundColor Yellow }
@@ -961,7 +937,7 @@ foreach ($bl in $blList) {
 
 if (-not $oscdimg) {
     Install-AdkDeploymentTools
-    $oscdimg = Find-Oscdimg
+    $oscdimg = Find-KitOscdimg -WorkRoot $WorkRoot -Signer (Get-KitAdkSigner (Join-Path $KitRoot 'config\installers.json'))
     if (-not $oscdimg) { throw 'oscdimg.exe still not found after installing the ADK Deployment Tools.' }
     Write-Host "ISO tool installed: $oscdimg"
 }
@@ -1387,7 +1363,7 @@ try {
     # The effective settings PostInstall, Set-KitRegistry and the validator follow
     # (C:\ProgramData\W11Kit\settings.json): the files' values and the kit's defaults
     # for fields they leave out.
-    $stagedSettings = [ordered]@{ description = "Effective settings of this image (built $($manifest.built) from $settingsFiles$(if (@($ks.Sources.Values | Where-Object { $_ -eq 'this PC' }).Count) { ' and the build PC''s own values' })). docs/reference/CONFIGURATION.md explains every field." }
+    $stagedSettings = [ordered]@{ description = "Effective settings of this image (built $($manifest.built) from $settingsFiles$(if (@($ks.Sources.Values | Where-Object { $_ -eq 'this PC' }).Count) { ' and the build PC''s own values' })). https://jim-wyatt.github.io/w11kit/docs/reference/CONFIGURATION.html explains every field." }
     foreach ($k in $kitSettings.Keys) { $stagedSettings[$k] = $kitSettings[$k] }
     [IO.File]::WriteAllText((Join-Path $payload 'settings.json'), ($stagedSettings | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false))
     # Choices PostInstall needs at first logon (no secrets)
@@ -1726,7 +1702,7 @@ try {
         'Installing from it ERASES the disk you choose in Windows Setup, completely.',
         "Its two one-time passwords are in $(Split-Path $accountsFile -Leaf) on the build PC, in the build's work folder;",
         'the last line of that file names this ISO. A passwords file that names another ISO does not fit this stick.',
-        'Windows gets a security update every month: media more than a few weeks old is better rebuilt (docs\MONTHLY.md).')
+        'Windows gets a security update every month: media more than a few weeks old is better rebuilt (https://jim-wyatt.github.io/w11kit/docs/MONTHLY.html).')
     [IO.File]::WriteAllText("$media\W11KIT-THIS-STICK.txt", ($stickLines -join "`r`n") + "`r`n", (New-Object Text.UTF8Encoding $false))
     Step "Building $OutputIso"
     $bootData = "2#p0,e,b$media\boot\etfsboot.com#pEF,e,b$efisys"

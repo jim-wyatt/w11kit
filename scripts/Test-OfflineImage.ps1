@@ -57,10 +57,8 @@ $checks = New-Object System.Collections.Generic.List[object]
 function Add-Result([string]$Area, [string]$Check, [bool]$Ok, [string]$Detail) {
     $checks.Add([pscustomobject]@{ Area = $Area; Check = $Check; Result = $(if ($Ok) { 'PASS' } else { 'FAIL' }); Detail = $Detail })
 }
-function Invoke-Quiet([scriptblock]$Block) {
-    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    try { & $Block } finally { $ErrorActionPreference = $old }
-}
+# Invoke-KitQuiet: a native tool under a local 'Continue' (scripts\KitCommon.ps1)
+. ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $KitRoot 'scripts\KitCommon.ps1'))))
 
 # --- Boot side only (-BootMedia): the serviced boot.wim against the media -------------
 if ($BootMedia) {
@@ -128,7 +126,7 @@ if ($BootMedia) {
 
 # --- Servicing level ------------------------------------------------------------
 $hive = Join-Path $MountPath 'Windows\System32\config\SOFTWARE'
-$rc = Invoke-Quiet { $null = & reg.exe load 'HKLM\W11KV_SOFTWARE' $hive 2>&1; $LASTEXITCODE }
+$rc = Invoke-KitQuiet { $null = & reg.exe load 'HKLM\W11KV_SOFTWARE' $hive 2>&1; $LASTEXITCODE }
 if ($rc -eq 0) {
     try {
         $k = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('W11KV_SOFTWARE\Microsoft\Windows NT\CurrentVersion')
@@ -136,7 +134,7 @@ if ($rc -eq 0) {
         $k.Close()
     } finally {
         [gc]::Collect(); [gc]::WaitForPendingFinalizers()
-        $null = Invoke-Quiet { & reg.exe unload 'HKLM\W11KV_SOFTWARE' 2>&1 }
+        $null = Invoke-KitQuiet { & reg.exe unload 'HKLM\W11KV_SOFTWARE' 2>&1 }
     }
     Add-Result 'Servicing' 'Edition is Professional' ($edition -eq 'Professional') "$edition $disp"
     Add-Result 'Servicing' "Build updated past source (UBR > $MinUbr)" ($ubr -gt $MinUbr) "$build.$ubr"
@@ -187,16 +185,16 @@ Add-Result 'Apps' 'Required apps (config\image.json) present' ($lost.Count -eq 0
 if ($Deprovisioned) {
     # reg.exe (not the registry provider) so no handle keeps the hive loaded
     $depHive = 'HKLM\W11KV_SOFTWARE'
-    Invoke-Quiet { $null = & reg.exe load $depHive (Join-Path $MountPath 'Windows\System32\config\SOFTWARE') 2>&1 }
+    Invoke-KitQuiet { $null = & reg.exe load $depHive (Join-Path $MountPath 'Windows\System32\config\SOFTWARE') 2>&1 }
     if ($LASTEXITCODE -ne 0) {
         Add-Result 'Apps' 'Removed apps marked deprovisioned' $false 'could not load the offline SOFTWARE hive'
     } else {
         try {
             $missing = @($Deprovisioned | Where-Object {
-                Invoke-Quiet { $null = & reg.exe query "$depHive\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore\Deprovisioned\$_" 2>&1 }
+                Invoke-KitQuiet { $null = & reg.exe query "$depHive\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore\Deprovisioned\$_" 2>&1 }
                 $LASTEXITCODE -ne 0
             })
-        } finally { Invoke-Quiet { $null = & reg.exe unload $depHive 2>&1 } }
+        } finally { Invoke-KitQuiet { $null = & reg.exe unload $depHive 2>&1 } }
         Add-Result 'Apps' 'Removed apps marked deprovisioned' ($missing.Count -eq 0) $(if ($missing.Count) { 'missing: ' + ($missing -join ', ') } else { "$($Deprovisioned.Count) package families" })
     }
 }

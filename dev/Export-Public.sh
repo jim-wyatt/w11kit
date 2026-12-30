@@ -50,13 +50,14 @@ SUSPECT_CS='\bTODO\b|\bTBD\b|\bFIXME\b|\bXXX\b|CHANGE[-_ ]?ME|FILL[-_ ]ME|\bOWNE
 SUSPECT_CI='<(repo|repository|security|contact|maintainer|owner|author)( [^>]{0,40})?>|example\.(com|org|net)\b|lorem ipsum'
 # Binary files the public tree may hold: none. Everything the kit ships is text (scripts,
 # JSON, XML, Markdown, the UTF-16 security template); a binary could not be reviewed here.
-BINARY_OK=()
+# The one entry is text too: the website's icon is an SVG, which `file` reports as an image.
+BINARY_OK=(site/assets/favicon.svg)
 # Hidden entries the top folder may hold. Any other one (a forge's workflow folder, an editor's
 # or an assistant's settings) is private until it is added here on purpose.
 TOP_HIDDEN_OK=(.github .gitattributes .gitignore)
 MAX_BYTES=1048576
 AUTHOR_NAME='W11Kit contributors'
-TAG='v0.1.3-beta'
+TAG='v0.1.4-beta'
 # The gitleaks release this script is checked with (docs/dev/MAINTAINING.md, "The public export")
 GITLEAKS_PIN='8.30.1'
 

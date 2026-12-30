@@ -9,6 +9,9 @@
     Works without elevation (elevation adds nothing it reads). New-Profile.cmd runs
     it elevated anyway: after the first build the kit folder is writable by
     administrators only (scripts\KitAcl.ps1), and the profile is written into it.
+    First checks Windows 11's hardware requirements (scripts\KitHardware.ps1) and refuses
+    a PC that fails one: no profile is made. Without elevation the TPM and Secure Boot
+    can't be read and are reported as unknown, not refused.
     Reads: Win32_ComputerSystem (match, names), the firmware licence (only
     WHETHER an OEM key exists and its edition description: the key itself is
     never read into the output, printed or stored), the drivers bound to present
@@ -57,6 +60,23 @@ $ErrorActionPreference = 'Stop'
 if (-not $KitRoot) { $KitRoot = Split-Path -Parent $PSScriptRoot }
 $KitRoot = $KitRoot.TrimEnd('\')
 $PcContainer = '00000000-0000-0000-ffff-ffffffffffff'   # devices built into the PC
+
+# --- Windows 11's hardware requirements (scripts\KitHardware.ps1) -------------------------
+# A profile is for a PC that will be reinstalled with Windows 11: refuse one that can't run it,
+# before anything is read or written. The kit bypasses none of the requirements.
+. ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $KitRoot 'scripts\KitHardware.ps1'))))
+$hw = @(Get-KitWin11Readiness)
+Write-Host "Windows 11's hardware requirements on this PC:"
+foreach ($r in $hw) {
+    $color = switch ($r.Result) { 'PASS' { 'Gray' } 'FAIL' { 'Red' } default { 'Yellow' } }
+    Write-Host ("  [{0,-7}] {1}: {2}" -f $r.Result, $r.Item, $r.Detail) -ForegroundColor $color
+    if ($r.Result -ne 'PASS' -and "$($r.Why)$($r.Fix)") { Write-Host "            -> $(("$($r.Why) $($r.Fix)").Trim())" -ForegroundColor $color }
+}
+$hwFail = @($hw | Where-Object { $_.Result -eq 'FAIL' })
+if ($hwFail.Count) {
+    throw "This PC doesn't meet Windows 11's hardware requirements ($(($hwFail | ForEach-Object { $_.Item }) -join ', ')): no profile was made. Why each one matters, and what you can do: https://jim-wyatt.github.io/w11kit/docs/TROUBLESHOOTING.html#windows-11s-hardware-requirements"
+}
+Write-Host ''
 
 # --- helpers -------------------------------------------------------------------------
 # Regex for an exact text, readable: spaces stay spaces
@@ -312,7 +332,7 @@ foreach ($n in $notes) { Write-Host "  NOTE: $n" -ForegroundColor Yellow }
 if ($NoNextSteps) { return }
 Write-Host ''
 Write-Host 'Next steps:'
-Write-Host "  1. Review $OutFile (docs\reference\PROFILES.md): drop peripheral vendors from drivers.providers, set firmwareHints."
+Write-Host "  1. Review $OutFile (https://jim-wyatt.github.io/w11kit/docs/reference/PROFILES.html): drop peripheral vendors from drivers.providers, set firmwareHints."
 if ($match) {
     Write-Host '  2. On this PC, before reinstalling: Run-Build.cmd. It takes this profile by itself (its match fits this PC),'
     Write-Host '     offers to collect this PC''s drivers, and builds.'
@@ -320,5 +340,5 @@ if ($match) {
     Write-Host "  2. On this PC, before reinstalling: Run-Build.cmd. It lists this profile and asks (or name it: Run-Build.cmd -Profile $Id),"
     Write-Host '     offers to collect this PC''s drivers, and builds.'
 }
-Write-Host "     Building on another PC: Run-Harvest.cmd -Profile $Id here, then docs\reference\BUILD-OPTIONS.md, ""Building on another PC""."
+Write-Host "     Building on another PC: Run-Harvest.cmd -Profile $Id here, then https://jim-wyatt.github.io/w11kit/docs/reference/BUILD-OPTIONS.html#building-on-another-pc."
 Write-Host '  3. Keep it: git pull leaves it alone, and the ISO carries it for a rebuild after the reinstall. Commit it only to share it.'

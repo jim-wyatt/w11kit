@@ -2,14 +2,14 @@
 # SPDX-FileCopyrightText: 2026 The W11Kit contributors
 <#
 .SYNOPSIS
-    The common part of the kit's .cmd launchers (Run-Build, Run-Harvest, Run-Prepare,
+    The common part of the .cmd launchers in launchers\ (Run-Build, Run-Harvest, Run-Prepare,
     Run-VmTest, New-Profile): elevation, and the launcher's arguments passed on intact,
     including quoted paths with spaces or apostrophes.
 
 .DESCRIPTION
     A launcher sets three environment variables and loads this file as a scriptblock
     (like every kit script: a policy may block .ps1 files, so $PSScriptRoot is empty):
-      W11KIT_ROOT  the kit folder (%~dp0, with its trailing backslash)
+      W11KIT_ROOT  the kit folder (the one above launchers\, with a trailing backslash)
       W11KIT_SELF  the launcher itself (%~f0)
       W11KIT_ARGS  its arguments as typed (%*)
     The environment carries them past cmd.exe and powershell.exe unchanged. (Pasted into a
@@ -50,28 +50,34 @@
                     config\updates.json are more than 70 days old (no: nothing is built).
                  3. The build tools (Prepare-BuildPc.ps1 -ForBuild: "Install them now?
                     [Y/n]" if Git, Python or the ADK is missing).
-                 4. The downloads the work folder lacks, in one question: this month's
+                 4. The Windows ISO, when its file name is not one the kit knows and its
+                    SHA-256 isn't either: "The SHA-256 on Microsoft's page". The same as the
+                    file's: saved in config\source-iso.local.json (scripts\KitFirstRun.ps1).
+                 5. The downloads the work folder lacks, in one question: this month's
                     updates (config\updates.json), Microsoft's security baseline zips
                     (config\baselines\<id>\source.json; scripts\Get-Baselines.py also
                     imports them) and, for a build that carries its build inputs (not
                     -TestBuild / -NoBuildInputs), the build-tool installers
                     (config\installers.json). Judged by exit code.
-                 5. The hardware profile, when none was given with -Profile and none
+                 6. The hardware profile, when none was given with -Profile and none
                     fits this PC by itself: "Make one now from this PC? [Y/n]"
                     (scripts\New-HardwareProfile.ps1), or, when there are profiles that
                     are only used by choice (no match, or your own for another PC
                     model), a numbered list to pick from. The build then gets
                     -Profile <id>. Not on a virtual machine.
-                 6. The drivers, when <work>\DriverExport\_Curated has none: "Collect
+                 7. The drivers, when <work>\DriverExport\_Curated has none: "Collect
                     this PC's drivers now? (Only if this is the PC you will reinstall.)
                     [Y/n]" (scripts\Invoke-DriverHarvest.ps1). Not asked for a profile
                     of another PC model.
-                 7. Defender's ransomware protection, when Controlled Folder Access or
+                 8. Your settings, when there is no config\settings.local.json and no
+                    -Settings: "Change the account names, the PC name or the gaming tweaks
+                    first? [y/N]" (yes: asks for them and writes the file).
+                 9. Defender's ransomware protection, when Controlled Folder Access or
                     the ASR prevalence rule is on: "Pause the protection for this build?
                     [y/N]" (no: nothing is built; yes: the build gets
                     -PauseDefenderProtection).
-                 A "no" (questions 3 to 6) or a failed step goes on to the build, whose
-                 pre-flight reports what is missing. Questions 5 and 6 are skipped (as
+                 A "no" (questions 3 to 8) or a failed step goes on to the build, whose
+                 pre-flight reports what is missing. Questions 4 and 6 to 8 are skipped (as
                  "no") when nobody can answer (no interactive console).
                  After a build that succeeded: a line to keep the ISO private, then,
                  when Hyper-V is enabled, "Test this ISO in a virtual machine now (about
@@ -88,7 +94,7 @@ param(
 )
 
 $kitRoot = "$env:W11KIT_ROOT"
-if (-not $kitRoot) { throw 'W11KIT_ROOT is not set: start the kit through its .cmd launchers (Run-Build.cmd, ...).' }
+if (-not $kitRoot) { throw 'W11KIT_ROOT is not set: start the kit with Start-W11Kit.cmd, or with a launcher in launchers\ (Run-Build.cmd, ...).' }
 if (-not $kitRoot.EndsWith('\')) { $kitRoot += '\' }
 # -KitRoot for the scripts: no trailing backslash (C:\W11Kit); a drive root stays one (D:\.)
 $kitRootArg = if ($kitRoot -match '^[A-Za-z]:\\$') { $kitRoot + '.' } else { $kitRoot.TrimEnd('\') }
@@ -248,7 +254,7 @@ function Invoke-BuildSteps {
             $u = Update-KitToSignedRelease -KitRoot $kitRootArg -GitExe $gitExe
             Write-Host $u.Message -ForegroundColor $(if ($u.Result -in 'Updated', 'Current') { 'Green' } else { 'Yellow' })
             if ($u.Result -eq 'Updated') {
-                Write-Host 'The new release takes effect when this launcher starts again: run Run-Build.cmd once more.' -ForegroundColor Yellow
+                Write-Host 'The new release takes effect when the kit starts again: close the W11Kit menu if it is open, then start Start-W11Kit.cmd and choose 4 (Run-Build.cmd) once more.' -ForegroundColor Yellow
                 $launch.Stop = $true
                 return
             } elseif ($u.Result -ne 'Current') { Write-Host 'Continuing with the kit as it is.' -ForegroundColor Yellow }
@@ -279,6 +285,40 @@ function Invoke-BuildSteps {
     $null = Invoke-KitChild 'scripts\Prepare-BuildPc.ps1' "-ForBuild -WorkRoot $(ConvertTo-PsLiteral $workRoot)"
     # Tools installed just now: this process still has the PATH from before
     $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+
+    # 1b. Windows 11's hardware requirements (scripts\KitHardware.ps1). Built for THIS PC (no
+    #     -Profile) and not in a virtual machine: stop here, before any download, when this PC
+    #     can't run Windows 11. The kit bypasses none of the requirements. The tools step above
+    #     printed each requirement with what it protects and what to do.
+    $vmPattern = 'Virtual Machine|VMware|VirtualBox|KVM|QEMU|Standard PC|HVM domU|Parallels|Bochs'
+    if (-not (Get-LauncherArg 'Profile') -and -not (Get-LauncherArg 'HardwareProfile')) {
+        $pcNow = try { $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop; "$($cs.Manufacturer) $($cs.Model)" } catch { '' }
+        if ($pcNow -notmatch $vmPattern) {
+            . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $kitRootArg 'scripts\KitHardware.ps1'))))
+            $hwFail = @(Get-KitWin11Readiness | Where-Object { $_.Result -eq 'FAIL' })
+            if ($hwFail.Count) {
+                Write-Host ''
+                Write-Host "This PC doesn't meet Windows 11's hardware requirements: $(($hwFail | ForEach-Object { $_.Item }) -join ', ') (see above)." -ForegroundColor Red
+                Write-Host 'The kit builds only for a PC that can run Windows 11, and it bypasses none of the requirements.' -ForegroundColor Red
+                Write-Host 'Why each one matters, and what you can do: https://jim-wyatt.github.io/w11kit/docs/TROUBLESHOOTING.html#windows-11s-hardware-requirements'
+                Write-Host 'To build for another PC that meets them: https://jim-wyatt.github.io/w11kit/docs/reference/BUILD-OPTIONS.html#building-on-another-pc'
+                Write-Host 'Stopped: nothing was downloaded or built.' -ForegroundColor Yellow
+                $launch.Stop = $true
+                return
+            }
+        }
+    }
+
+    # 1c. The Windows ISO, before gigabytes of downloads: one the kit doesn't know can be accepted
+    #     here, after a comparison with Microsoft's list (scripts\KitFirstRun.ps1). None found, or
+    #     a -SourceIso that isn't there: the build's pre-flight says so.
+    if ($canAsk) {
+        . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $kitRoot 'scripts\KitFirstRun.ps1'))))
+        $isoPath = Get-LauncherArg 'SourceIso'
+        if (-not $isoPath) { $isoPath = (Find-KitSourceIso $workRoot).FullName }
+        if ($isoPath -and (Test-Path -LiteralPath $isoPath -PathType Leaf)) { Request-KitIsoAcceptance -KitRoot $kitRootArg -IsoPath $isoPath -Ask { param($q) Read-Host $q } }
+        elseif (-not $isoPath) { Write-Host 'No Windows 11 ISO found yet: the build needs it. Download it from Microsoft first: https://jim-wyatt.github.io/w11kit/docs/GUIDE.html#step-4-download-windows' -ForegroundColor Yellow }
+    }
 
     # 2. Updates: every KB in config\updates.json has its file, and nothing else is in those
     #    folders (the build applies every package there). Installers: present with their SHA-256.
@@ -378,7 +418,7 @@ function Invoke-BuildSteps {
     $fitsPc = if ($resolved) { $resolved.FitsPc } else { $null }   # $false: made for another PC model
     $thisPc = if ($resolved) { "$($resolved.PcManufacturer) $($resolved.PcModel)".Trim() } else { '' }
     # A virtual machine gets no profile of its own
-    $isVm = $thisPc -match 'Virtual Machine|VMware|VirtualBox|KVM|QEMU|Standard PC|HVM domU|Parallels|Bochs'
+    $isVm = $thisPc -match $vmPattern
     if ($resolved -and -not $profileId -and $useId -eq 'generic' -and $canAsk) {
         $profilesDir = Join-Path $kitRootArg 'profiles'
         $listIds = { @(Get-ChildItem -LiteralPath $profilesDir -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'profile.json') } | ForEach-Object Name) }
@@ -391,7 +431,7 @@ function Invoke-BuildSteps {
             $rc = Invoke-KitChild 'scripts\New-HardwareProfile.ps1' '-NoNextSteps'
             $new = @(& $listIds | Where-Object { $before -notcontains $_ })
             if ($rc -eq 0 -and $new.Count -eq 1) {
-                Write-Host "Building with the new profile '$($new[0])'. To review it later: $(Join-Path $profilesDir "$($new[0])\profile.json") (docs\reference\PROFILES.md)." -ForegroundColor Green
+                Write-Host "Building with the new profile '$($new[0])'. To review it later: $(Join-Path $profilesDir "$($new[0])\profile.json") (https://jim-wyatt.github.io/w11kit/docs/reference/PROFILES.html)." -ForegroundColor Green
                 $new[0]
             } else {
                 Write-Host "No profile was made (see above). Continuing with the 'generic' profile." -ForegroundColor Yellow
@@ -465,7 +505,7 @@ function Invoke-BuildSteps {
         if ($fitsPc -eq $false) {
             Write-Host "No drivers are collected yet (nothing in $curated), and profile '$useId' is for another PC model than this one ($thisPc)." -ForegroundColor Yellow
             Write-Host "Collect them on that PC (Run-Harvest.cmd -Profile $useId there) and copy its work\DriverExport folder and work\DriverExport.zip"
-            Write-Host "to $workRoot (docs\reference\BUILD-OPTIONS.md, ""Building on another PC""). Continuing: the build's pre-flight will stop at ""Curated drivers""."
+            Write-Host "to $workRoot (https://jim-wyatt.github.io/w11kit/docs/reference/BUILD-OPTIONS.html#building-on-another-pc). Continuing: the build's pre-flight will stop at ""Curated drivers""."
         } else {
             Write-Host "This PC's drivers are not collected yet (nothing in $curated)." -ForegroundColor Yellow
             Write-Host "The image carries the drivers this PC uses now, chosen by the profile '$useId'. Collecting them takes"
@@ -477,12 +517,19 @@ function Invoke-BuildSteps {
                 if ($rc -ne 0) { Write-Host "The driver harvest failed (exit code $rc, see above). Continuing: the build's pre-flight says what is missing." -ForegroundColor Yellow }
             } else {
                 Write-Host "Not collected. The build needs the drivers of the PC you will reinstall: run Run-Harvest.cmd on that PC and copy its" -ForegroundColor Yellow
-                Write-Host "work\DriverExport folder and work\DriverExport.zip to $workRoot (docs\reference\BUILD-OPTIONS.md, ""Building on another PC"")." -ForegroundColor Yellow
+                Write-Host "work\DriverExport folder and work\DriverExport.zip to $workRoot (https://jim-wyatt.github.io/w11kit/docs/reference/BUILD-OPTIONS.html#building-on-another-pc)." -ForegroundColor Yellow
                 Write-Host 'Continuing: the build''s pre-flight will stop at "Curated drivers".' -ForegroundColor Yellow
             }
         }
         Write-Host ''
     }
+    # 5. Your settings: no file of your own yet, offer the few most people change
+    if ($canAsk -and -not (Get-LauncherArg 'Settings')) {
+        . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $kitRoot 'scripts\KitSettings.ps1'))))
+        $profName = try { "$(([IO.File]::ReadAllText((Join-Path $kitRootArg "profiles\$useId\profile.json")) | ConvertFrom-Json).computerName)" } catch { '' }
+        Request-KitSettings -KitRoot $kitRootArg -ProfileComputerName $profName -Ask { param($q) Read-Host $q }
+    }
+
     # 6. Defender's ransomware protection: the kit's image turns it on, and it blocks the build's
     #    DISM work. Paused for the build only with a deliberate yes; the build restores it.
     $def = $null

@@ -3,7 +3,7 @@ rem SPDX-License-Identifier: MIT
 rem SPDX-FileCopyrightText: 2026 The W11Kit contributors
 rem Elevated launcher for scripts\Prepare-BuildPc.ps1: readies this PC to build the ISO (checks,
 rem then offers to install the build tools and Hyper-V; the image itself never has them).
-rem Everything the kit downloads or makes is in ONE folder, work\ next to this file.
+rem Everything the kit downloads or makes is in ONE folder, work\ in the kit folder.
 rem Options pass through, e.g. -Check, -Yes or -SkipHyperV.
 rem Loads the script as a scriptblock so it runs even where a policy blocks .ps1 files.
 setlocal
@@ -12,7 +12,9 @@ rem then can't find Get-FileHash and other cmdlets of its own: 5.1 takes its def
 set "PSModulePath="
 rem The arguments travel in environment variables (scripts\Invoke-KitLauncher.ps1), so quoted
 rem paths with spaces or apostrophes survive the elevation intact.
-set "W11KIT_ROOT=%~dp0"
+rem The kit folder is the one above launchers\ (with a trailing backslash)
+for %%I in ("%~dp0..") do set "W11KIT_ROOT=%%~fI"
+if not "%W11KIT_ROOT:~-1%"=="\" set "W11KIT_ROOT=%W11KIT_ROOT%\"
 set "W11KIT_SELF=%~f0"
 set "W11KIT_ARGS=%*"
 rem Elevated? fltmc needs admin rights and no service (net session needs the Server service, which the image disables)
@@ -21,7 +23,12 @@ if errorlevel 1 (
     powershell -NoProfile -Command "& ([scriptblock]::Create([IO.File]::ReadAllText($env:W11KIT_ROOT + 'scripts\Invoke-KitLauncher.ps1'))) -Elevate"
     exit /b
 )
-powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create([IO.File]::ReadAllText($env:W11KIT_ROOT + 'scripts\Invoke-KitLauncher.ps1'))) -Script 'scripts\Prepare-BuildPc.ps1'"
-set rc=%errorlevel%
-pause
-exit /b %rc%
+rem One block: cmd.exe reads it whole before it runs it. A kit update can replace or remove this file
+rem while it runs, and cmd.exe would go on reading at its old place in the new file.
+setlocal EnableDelayedExpansion
+(
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create([IO.File]::ReadAllText($env:W11KIT_ROOT + 'scripts\Invoke-KitLauncher.ps1'))) -Script 'scripts\Prepare-BuildPc.ps1'"
+    set "rc=!errorlevel!"
+    pause
+    exit /b !rc!
+)

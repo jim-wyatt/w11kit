@@ -2,6 +2,9 @@
 # SPDX-FileCopyrightText: 2026 The W11Kit contributors
 blank_issues_enabled: false
 contact_links:
+  - name: Read the documentation
+    url: https://jim-wyatt.github.io/w11kit/
+    about: The guide, the troubleshooting page and the glossary answer most questions.
   - name: Report a security vulnerability (privately)
     url: https://github.com/jim-wyatt/w11kit/blob/main/.github/SECURITY.md
     about: Don't open a public issue for a vulnerability. SECURITY.md says how to report it privately.

@@ -4,7 +4,8 @@
 # Fast syntax gate for the kit (WSL; seconds, no admin, changes nothing). Run it
 # before every commit.
 #   *.ps1        Windows PowerShell 5.1's own parser (powershell.exe, one call), then
-#                dev/Test-KitUpdate.ps1 (the updater against real signed tags)
+#                dev/Test-KitUpdate.ps1 (the updater against real signed tags) and
+#                dev/Test-KitFirstRun.ps1 (the first build's questions and checklist)
 #   *.py         python3 -m py_compile (bytecode into a temp dir, not the repo)
 #   *.sh         bash -n; shellcheck too if installed (warnings shown, not fatal)
 #   linters      if installed (warnings shown, not fatal; the lint workflow runs them pinned,
@@ -12,12 +13,13 @@
 #                on the Python (dev/bandit.yaml)
 #   config/*.json, config/baselines/**.json (the baseline pins), private/*.json (when the
 #                folder is there)  must parse
-#   profiles/*/profile.json  dev/Test-Profiles.py (the rules of KitProfile.ps1's Test-KitProfile)
+#   profiles/*/profile.json  dev/Test-Profiles.ps1 (KitProfile.ps1's own Test-KitProfile, through
+#                powershell.exe, and a case per rule)
 #   *.md         dev/Test-DocLinks.py: every relative link and #anchor resolves
 # Files: tracked plus new untracked ones (not ignored); in a folder that is not a git
 # checkout (the public export's tree), every file under it. Exit 0 only if no errors.
-# W11KIT_SKIP_PS=1        skips the PowerShell parse and the updater test (CI's Linux job; the
-#                         Windows job runs both).
+# W11KIT_SKIP_PS=1        skips the PowerShell parse, the updater and first-run tests and the
+#                         profile check (CI's Linux job; the Windows job runs them all).
 # W11KIT_SKIP_DOCLINKS=1  skips the link check (dev/Export-Public.sh runs it as its own check).
 set -uo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -79,6 +81,21 @@ exit [Math]::Min(\$n, 255)"
             if (( rc )); then echo "$out"; fail 'updater test: dev/Test-KitUpdate.ps1 failed'
             else echo "updater test: $(grep -c '^PASS' <<<"$out") checks passed (dev/Test-KitUpdate.ps1)"; fi
         fi
+        # The first build's questions and checklist (dev/Test-KitFirstRun.ps1)
+        t=$(wslpath -w "$REPO/dev/Test-KitFirstRun.ps1" | sed "s/'/''/g"); k=$(wslpath -w "$REPO" | sed "s/'/''/g")
+        enc=$(printf '%s' "\$ProgressPreference = 'SilentlyContinue'; & ([scriptblock]::Create([IO.File]::ReadAllText('$t'))) -KitRoot '$k'; exit \$LASTEXITCODE" | iconv -f utf-8 -t utf-16le | base64 -w0)
+        out=$(cd /mnt/c && "$pwsh51" -NoProfile -NonInteractive -EncodedCommand "$enc" 2>&1 | tr -d '\r')
+        rc=$?
+        if (( rc )); then echo "$out"; fail 'first-run test: dev/Test-KitFirstRun.ps1 failed'
+        else echo "first-run test: $(grep -c '^PASS' <<<"$out") checks passed (dev/Test-KitFirstRun.ps1)"; fi
+        # The hardware profiles, with the build's own Test-KitProfile (dev/Test-Profiles.ps1)
+        t=$(wslpath -w "$REPO/dev/Test-Profiles.ps1" | sed "s/'/''/g"); k=$(wslpath -w "$REPO" | sed "s/'/''/g")
+        enc=$(printf '%s' "\$ProgressPreference = 'SilentlyContinue'; & ([scriptblock]::Create([IO.File]::ReadAllText('$t'))) -KitRoot '$k'; exit \$LASTEXITCODE" | iconv -f utf-8 -t utf-16le | base64 -w0)
+        out=$(cd /mnt/c && "$pwsh51" -NoProfile -NonInteractive -EncodedCommand "$enc" 2>&1 | tr -d '\r')
+        rc=$?
+        out=$(grep -v -e '^PROFILES OK:' -e '^rule cases: .* behave$' <<<"$out")
+        [[ -n $out ]] && echo "$out"
+        (( rc )) && fail 'profiles: dev/Test-Profiles.ps1 found errors'
     fi
 fi
 
@@ -127,10 +144,8 @@ except ValueError as e:
     print(e); sys.exit(1)' "$f") || fail "$f: not valid JSON: $msg"
 done
 
-# --- Hardware profiles ----------------------------------------------------------------
+# --- Hardware profiles: checked in the PowerShell part above ---------------------------
 PROFILES=(profiles/*/profile.json)
-PYTHONPYCACHEPREFIX="$TMP/pycache" python3 dev/Test-Profiles.py | grep -v '^PROFILES OK:'
-(( PIPESTATUS[0] )) && fail 'profiles: dev/Test-Profiles.py found errors'
 
 # --- Unit tests of the pure Python logic (quiet unless one fails) ------------------------
 units=$(PYTHONPYCACHEPREFIX="$TMP/pycache" python3 dev/Test-Units.py 2>&1) || { echo "$units"; fail 'unit tests: dev/Test-Units.py failed'; }

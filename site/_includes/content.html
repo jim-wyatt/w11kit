@@ -1,0 +1,61 @@
+{%- comment -%}
+  The page's HTML, with what plain Markdown can't say on a website:
+  1. A link to a repository file that is not a page (a script, a config file, LICENSE)
+     goes to that file on GitHub. jekyll-relative-links has already turned every link
+     to a Markdown file into a link to its page.
+  2. A wide table scrolls inside its own box on a narrow screen.
+  3. GitHub's alert markers ([!NOTE], [!CAUTION]) become a label.
+  4. On a documentation page, a plain link to the README ("Home") goes to the front page.
+  5. An image from another server (the README's badges) becomes its text: this site
+     loads nothing from other servers.
+{%- endcomment -%}
+{%- assign html = content -%}
+{%- assign blob = site.repo_url | append: '/blob/' | append: site.repo_branch | append: '/' -%}
+{%- assign roots = 'config/|scripts/|payload/|dev/|.github/workflows/|.github/CODEOWNERS|LICENSE"|NOTICE"' | split: '|' -%}
+{%- assign ups = '../../../|../../|../' | split: '|' -%}
+{%- unless page.path contains '/' -%}{%- assign ups = '|' | split: '|' | push: '' -%}{%- endunless -%}
+{%- for up in ups -%}
+  {%- for root in roots -%}
+    {%- assign from = 'href="' | append: up | append: root -%}
+    {%- assign to = 'href="' | append: blob | append: root -%}
+    {%- assign html = html | replace: from, to -%}
+  {%- endfor -%}
+{%- endfor -%}
+{%- assign dir = page.path | split: '/' | first -%}
+{%- if dir == '.github' -%}
+  {%- assign to = 'href="' | append: blob | append: '.github/CODEOWNERS"' -%}
+  {%- assign html = html | replace: 'href="CODEOWNERS"', to -%}
+  {%- assign to = 'href="' | append: blob | append: '.github/workflows/' -%}
+  {%- assign html = html | replace: 'href="workflows/', to -%}
+{%- endif -%}
+{%- if dir == 'profiles' -%}
+  {%- assign to = 'href="' | append: blob | append: page.path | replace: 'README.md', 'profile.json"' -%}
+  {%- assign html = html | replace: 'href="profile.json"', to -%}
+{%- endif -%}
+{%- assign html = html | replace: '<table>', '<div class="table-wrap" tabindex="0" role="group" aria-label="Table"><table>' | replace: '</table>', '</table></div>' -%}
+{%- assign html = html | replace: '<p>[!NOTE]', '<p><strong class="alert-label note">Note</strong>' -%}
+{%- assign html = html | replace: '<p>[!TIP]', '<p><strong class="alert-label note">Tip</strong>' -%}
+{%- assign html = html | replace: '<p>[!IMPORTANT]', '<p><strong class="alert-label caution">Important</strong>' -%}
+{%- assign html = html | replace: '<p>[!WARNING]', '<p><strong class="alert-label caution">Warning</strong>' -%}
+{%- assign html = html | replace: '<p>[!CAUTION]', '<p><strong class="alert-label caution">Caution</strong>' -%}
+{%- unless include.keep_readme_links -%}
+  {%- assign readme = site.pages | where: "path", "README.md" | first -%}
+  {%- assign from = 'href="' | append: site.baseurl | append: readme.url | append: '"' -%}
+  {%- assign to = 'href="' | append: site.baseurl | append: '/"' -%}
+  {%- assign html = html | replace: from, to -%}
+{%- endunless -%}
+{%- assign parts = html | split: '<img ' -%}
+{%- if parts.size > 1 -%}
+  {%- capture html -%}
+    {{- parts[0] -}}
+    {%- for part in parts offset: 1 -%}
+      {%- assign attrs = part | split: '>' | first -%}
+      {%- if attrs contains 'src="http' -%}
+        {{- attrs | split: 'alt="' | last | split: '"' | first }}{{ part | remove_first: attrs | remove_first: '>' -}}
+      {%- else -%}
+        <img {{ part -}}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endcapture -%}
+{%- endif -%}
+{{ html }}

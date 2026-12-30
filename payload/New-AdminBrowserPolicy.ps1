@@ -69,12 +69,12 @@ if ($AdminSid) {
 
 $rules = New-Object System.Collections.Generic.List[string]
 $allowName = 'W11Kit: everyone may run all programs (deny-list mode, no allowlisting)'
-$rules.Add(('    <FilePathRule Id="{0}" Name="{1}" Description="{2}" UserOrGroupSid="S-1-1-0" Action="Allow">' -f (Get-RuleId 'allow-all'), (Esc $allowName), (Esc 'Only the deny rules below restrict anything (docs/reference/SECURITY-BASELINE.md).')))
+$rules.Add(('    <FilePathRule Id="{0}" Name="{1}" Description="{2}" UserOrGroupSid="S-1-1-0" Action="Allow">' -f (Get-RuleId 'allow-all'), (Esc $allowName), (Esc 'Only the deny rules below restrict anything (https://jim-wyatt.github.io/w11kit/docs/reference/SECURITY-BASELINE.html).')))
 $rules.Add('      <Conditions><FilePathCondition Path="*" /></Conditions>')
 $rules.Add('    </FilePathRule>')
 foreach ($p in $principals) {
     foreach ($b in $browsers) {
-        $desc = Esc 'DISA STIG V-253294: administrative accounts must not use web browsers (docs/reference/SECURITY-BASELINE.md).'
+        $desc = Esc 'DISA STIG V-253294: administrative accounts must not use web browsers (https://jim-wyatt.github.io/w11kit/docs/reference/SECURITY-BASELINE.html).'
         $rules.Add(('    <FilePublisherRule Id="{0}" Name="{1}" Description="{2}" UserOrGroupSid="{3}" Action="Deny">' -f (Get-RuleId "$($p[0])|$($b[0])"), (Esc "W11Kit: no $($b[1]) for $($p[1]) (signed)"), $desc, $p[0]))
         $rules.Add(("      <Conditions><FilePublisherCondition PublisherName=""{0}"" ProductName=""*"" BinaryName=""{1}""><BinaryVersionRange LowSection=""*"" HighSection=""*"" /></FilePublisherCondition></Conditions>" -f (Esc $b[2]), $b[0]))
         $rules.Add('    </FilePublisherRule>')

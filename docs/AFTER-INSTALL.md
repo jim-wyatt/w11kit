@@ -212,8 +212,8 @@ Everything is in that one folder again. Then:
   git -C C:\W11Kit remote set-url origin https://github.com/jim-wyatt/w11kit.git
   ```
 
-- The other build tools come with the next build: `C:\W11Kit\Run-Build.cmd` offers to install
-  them.
+- The other build tools come with the next build: start `C:\W11Kit\Start-W11Kit.cmd` and type `4`
+  (`Run-Build.cmd`). It offers to install them.
 - A kit file you changed and never committed with Git is not in the ISO's copy: take it from
   your backup. (Your settings and your profile travel anyway.)
 

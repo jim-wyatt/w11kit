@@ -338,7 +338,8 @@ never only on the encrypted PC.
 A small, hidden part of the disk (under 1 GB, after Windows) that holds
 [WinRE](#winre-windows-recovery-environment), the rescue tools. Setup creates it when you install
 onto empty (unallocated) space. It must be outside `C:`, because the rescue tools have to start
-when `C:` is encrypted or broken.
+when `C:` is encrypted or broken. First-boot setup makes it larger when it has too little room for
+WinRE's updates ([Recovery](reference/CONFIGURATION.md#recovery)).
 
 ### Rufus
 

@@ -111,7 +111,8 @@ change touches one of them, say so in the pull request.
 ## The Hyper-V VM test
 
 `Run-VmTest.cmd` → `scripts\Test-IsoInHyperV.ps1`, elevated. It needs Hyper-V
-(`Run-Prepare.cmd` offers to turn it on) and takes 15 to 45 minutes.
+(`Run-Prepare.cmd` offers to turn it on) and takes 10 to 45 minutes (about 13 on the reference
+PC).
 
 You can test the real ISO: the test makes its own copy and never changes the ISO you install.
 
@@ -124,7 +125,10 @@ You can test the real ISO: the test makes its own copy and never changes the ISO
 3. Makes **the VM test's copy**, `<work>\vmtest\W11Kit-VMTEST-ONLY-wipes-disk.iso`. It differs
    from your ISO in five ways:
    - disk partitioning that **wipes disk 0 without asking** (EFI, MSR, Windows, and a recovery
-     partition after Windows, as Setup lays out a disk itself);
+     partition after Windows, as Setup lays out a disk itself). The recovery partition is about
+     933 MB, the size Setup made on the reference PC, so it starts with less than 250 MB free and
+     first-boot setup must [make room](../reference/CONFIGURATION.md#recovery): if it doesn't,
+     the validator's *Windows RE on its own recovery partition* row warns and the test fails;
    - a check that powers the machine off unless it is a Hyper-V VM (next section);
    - the generic Windows 11 Pro installation key when the answer file has none: a VM has no
      firmware key (it only selects the edition and does not activate);
@@ -248,17 +252,28 @@ It checks:
   [Bandit](https://bandit.readthedocs.io/) (`dev/bandit.yaml`), each only if it is installed.
   Here their findings are shown, not fatal; in the lint workflow they fail the run;
 - every JSON file under `config/` parses (the baseline pins in `config/baselines/` too);
-- every `profiles/*/profile.json` against the profile rules (`dev/Test-Profiles.py`);
+- every `profiles/*/profile.json` with `Test-KitProfile`, the build's own profile check
+  (`dev/Test-Profiles.ps1`, through `powershell.exe`);
 - the unit tests of the Python logic (`dev/Test-Units.py`, standard library only): the
   Registry.pol reader and writer, the security-template and audit merges, the update
   catalog parsing, the image-input hash, and the release evidence (only a passed test of a
-  commit with the release's image inputs; no account name, computer name or local path in it);
+  commit with the release's image inputs; no account name, computer name or local path in it).
+  Also the launchers: the menu lists every one, and each ends in one block;
 - the updater against real signed tags (`dev/Test-KitUpdate.ps1`, through `powershell.exe`): in
   a temporary folder it signs test releases with a key made there, then checks that the updater
   takes a final release over its pre-release, and refuses an unsigned tag, a tag signed by another
   key, an old release under a newer name and a release that does not contain the kit's current
-  version. The rest of the PowerShell logic has no unit tests yet;
-- every relative link and `#anchor` in the Markdown files resolves (`dev/Test-DocLinks.py`).
+  version;
+- Windows 11's processor rule (`dev/Test-KitHardware.ps1`, through `powershell.exe`): the rule in
+  `scripts\KitHardware.ps1` against known processors, one per branch of Microsoft's rule. It
+  reads nothing from the PC;
+- the first build's questions and checklist (`dev/Test-KitFirstRun.ps1`, through
+  `powershell.exe`), in a throwaway kit folder and with scripted answers: an ISO is accepted only
+  with the right SHA-256, and its own is never shown before the answer; a settings file is written
+  only when the build would accept it, and never replaces one. The rest of the PowerShell logic has
+  no unit tests yet;
+- every relative link and `#anchor` in the Markdown files resolves, and so does every link to the
+  website in any file, against the page it is made from (`dev/Test-DocLinks.py`).
 
 It ends with one line, for example
 `SYNTAX OK: 20 PowerShell, 7 Python, 2 shell, 12 JSON files, 2 profiles, 933 doc links: 0 error(s), 0 linter warning(s)`,
@@ -267,17 +282,22 @@ that too.
 
 **`dev/Test-DocLinks.py`** can be run alone: `python3 dev/Test-DocLinks.py`. It prints
 `file:line: problem` for each broken link and ends with `DOC LINKS OK: ...` or
-`DOC LINKS FAIL: ...`. It doesn't check web links.
+`DOC LINKS FAIL: ...`. It doesn't check other web links.
 
-**`dev/Test-Profiles.py`** can also be run alone, with or without file names. It checks required
-fields, value domains, that every regular expression compiles, and the `isoTag` and
-`computerName` patterns. It mirrors `Test-KitProfile` in `scripts\KitProfile.ps1`, which the
-build and the harvest run: change both together.
+**`dev/Test-Profiles.ps1`** checks the profiles with `Test-KitProfile` in
+`scripts\KitProfile.ps1`, the function the build and the harvest run, so the profile rules are
+written once. It also warns about what the build accepts but [PROFILES](../reference/PROFILES.md)
+doesn't use (unknown fields, values not in lower case, two profiles with the same `isoTag`), and
+it tests `Test-KitProfile` itself: a good profile passes, and one broken profile per rule is
+refused. A new profile rule comes with a case there. It runs alone in Windows PowerShell 5.1:
+`& ([scriptblock]::Create([IO.File]::ReadAllText("$PWD\dev\Test-Profiles.ps1"))) -KitRoot "$PWD"`
+in the kit folder, with `-Path` to check only some files.
 
 **The lint workflow** ([.github/workflows/lint.yml](../../.github/workflows/lint.yml)) runs the
 same checks on every push and pull request, on GitHub's own runners:
 
-- a Windows job: the PowerShell 5.1 parse, the updater test (`dev/Test-KitUpdate.ps1`),
+- a Windows job: the PowerShell 5.1 parse, the updater test (`dev/Test-KitUpdate.ps1`), the
+  processor-rule test (`dev/Test-KitHardware.ps1`), the first-run test (`dev/Test-KitFirstRun.ps1`), the profile check (`dev/Test-Profiles.ps1`),
   [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer) (run by
   `dev/Invoke-PSScriptAnalyzer.ps1`, which a second lint workflow calls too; Microsoft's PowerShell
   analyzer: an error-level finding, such as a plain-text password, fails the run, and so does a
@@ -285,7 +305,7 @@ same checks on every push and pull request, on GitHub's own runners:
   on purpose, like `Write-Host`, are left out), the JSON files
   with `ConvertFrom-Json` (what the kit reads them with), and `config/autounattend.xml` is
   well-formed;
-- a Linux job: Python, `bash -n`, shellcheck (there a warning fails the run), the profile check,
+- a Linux job: Python, `bash -n`, shellcheck (there a warning fails the run),
   the Markdown link check and the gate itself. Three linters run there too, and any finding
   fails the run:
   - **zizmor** checks the workflows and the Dependabot settings for security mistakes, such as

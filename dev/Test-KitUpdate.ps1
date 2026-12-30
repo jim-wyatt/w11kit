@@ -14,6 +14,11 @@
       - an unsigned tag, and a tag signed by a key not in the list: Refused;
       - a signed release that does not contain the kit's current commit: Refused;
       - a good release after all of them: Updated.
+    And the launchers survive an update that changes the file cmd.exe is running: a real one
+    (launchers\Collect-Diagnostics.cmd, which needs no elevation) with a stand-in script that
+    replaces it, or deletes it, still waits for a key before the window closes and runs no
+    line of the new file. Replaced, it also keeps the script's exit code; deleted, cmd.exe makes
+    it 1 (only an update deletes a launcher, and an update ends with 1 anyway). The kit folder's name has a space, an apostrophe, an ampersand and brackets.
     Needs git 2.34 or newer and ssh-keygen (Git for Windows brings it). Loaded as a
     scriptblock like every kit script: pass -KitRoot. Exit code = the number of failed checks.
 #>
@@ -114,6 +119,24 @@ try {
 
     New-Tag 'v0.6.0' $trusted
     Test-Update (New-Kit 'kit6' 'v0.1.0') 'Updated' 'v0.6.0' 'good release after the bad ones'
+
+    # A launcher replaced or deleted while it runs (what the update's checkout does to it)
+    foreach ($case in 'replaced', 'deleted') {
+        $kit = Join-Path $root "it's a kit & (copy) $case"
+        New-Item -ItemType Directory -Path "$kit\launchers", "$kit\scripts" -Force | Out-Null
+        $cmd = "$kit\launchers\Collect-Diagnostics.cmd"
+        Copy-Item -LiteralPath (Join-Path $KitRoot 'launchers\Collect-Diagnostics.cmd') -Destination $cmd
+        $do = if ($case -eq 'replaced') { "[IO.File]::WriteAllText(`$f, ('echo STRAY-LINE' + [Environment]::NewLine) * 400)" } else { 'Remove-Item -LiteralPath $f' }
+        Set-Content -LiteralPath "$kit\scripts\Get-KitDiagnostics.ps1" -Value "param([string]`$KitRoot) `$f = Join-Path `$KitRoot 'launchers\Collect-Diagnostics.cmd'; $do; 'child ran'; exit 7"
+        $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        $out = @($null | & $cmd 2>&1 | ForEach-Object { "$_" }) -join ' | '
+        $rc = $LASTEXITCODE
+        $ErrorActionPreference = $old
+        $want = if ($case -eq 'replaced') { 7 } else { 1 }
+        # The line after the script's: pause's prompt, which ends with dots in every language
+        if ($rc -eq $want -and $out -match 'child ran \| [^|]*\. ?\. ?\.' -and $out -notmatch 'STRAY-LINE') { "PASS  launcher $case while it runs: it waits for a key, exit code $rc" }
+        else { "FAIL  launcher $case while it runs: exit code $rc, output: $out"; $state.Failed++ }
+    }
 } catch {
     "FAIL  test setup: $($_.Exception.Message)"; $state.Failed++
 } finally {

@@ -274,17 +274,19 @@ First-boot setup does this, in order:
 6. Turns the Wi-Fi Direct virtual adapters off and queues Microsoft's Secure Boot certificate
    update if the firmware needs it
    ([why](SECURITY-BASELINE.md#secure-boot-2023-certificates)).
-7. Turns System Restore on for `C:` and makes a first restore point.
-8. Syncs the clock, updates Defender's signatures, runs `wsl --update` and starts a Windows
+7. Makes room on the [recovery partition](#recovery) when it has less than 250 MB free.
+8. Turns System Restore on for `C:` and makes a first restore point.
+9. Syncs the clock, updates Defender's signatures, runs `wsl --update` and starts a Windows
    Update scan.
-9. Puts the *Validate PC* and *Enable BitLocker (local key)* shortcuts on the desktop and locks
+10. Puts the *Validate PC* and *Enable BitLocker (local key)* shortcuts on the desktop and locks
    the kit's files on the installed PC (`C:\ProgramData\W11Kit`) so only administrators can
    change them.
-10. Removes Setup's temporary account `defaultuser0` and its profile.
-11. Runs the validator once and writes `postinstall-status.json`.
+11. Removes Setup's temporary account `defaultuser0` and its profile.
+12. Runs the validator once and writes `postinstall-status.json`.
 
 Every step handles its own errors: a failure is recorded and the rest still run. Steps that can
-hang have a time limit (Sysmon, System Restore and `wsl --update` 10 minutes each, Defender's
+hang have a time limit (Sysmon, the recovery partition, System Restore and `wsl --update` 10
+minutes each, Defender's
 signatures 5), and an overrun is a recorded failure.
 
 **If the overrides fail,** first-boot setup does not restart. It shows red text, waits up to 15
@@ -474,7 +476,7 @@ the profile names:
   ([guide](../GUIDE.md#step-11-biosuefi-settings)).
 - Set `power.wakeOnLan` to `null` in the profile to leave it off.
 
-`C:\W11Kit\New-Profile.cmd -Hibernate -WakeOnLan` writes a profile with both. The reference
+`C:\W11Kit\launchers\New-Profile.cmd -Hibernate -WakeOnLan` writes a profile with both. The reference
 profile `legion-t5` uses both ([why](../../profiles/legion-t5/README.md#power-hibernate-and-wake-on-lan)).
 
 This is why BitLocker has no start-up PIN by default: a PC that wakes over the network must start
@@ -513,6 +515,15 @@ Consumer apps are removed from the image: [REMOVED-APPS](REMOVED-APPS.md). Start
   setup.
 - **The recovery environment** (WinRE) has this month's cumulative update, the Safe OS updates and
   the PC's network and storage drivers.
+- **The recovery partition has room for WinRE's updates.** Microsoft asks for 250 MB free on it;
+  Setup's default partition leaves less, and a WinRE update that runs out of room fails with
+  `0x80070643`. First-boot setup follows Microsoft's procedure
+  ([KB5028997](https://support.microsoft.com/help/5028997)): it shrinks `C:` by up to 250 MB and
+  recreates the recovery partition 250 MB larger, right after `C:`. It does this only when the
+  partition has less than 250 MB free, sits right after `C:` on a GPT disk and holds WinRE;
+  otherwise it changes nothing. The validator warns while there is less than 250 MB free. To run
+  it again (as administrator):
+  `powershell -NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\W11Kit\Resize-RecoveryPartition.ps1`
 - **Updates stay removable.** The build doesn't reset the image's component store, so an update
   can be uninstalled and a later Windows release can be installed over it.
 

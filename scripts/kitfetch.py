@@ -11,7 +11,8 @@ import os
 import time
 import urllib.request
 
-UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
+# Says what it is, not a browser. No version and no address: a server learns no more than it must.
+UA = {'User-Agent': 'W11Kit'}
 
 
 def default_work():

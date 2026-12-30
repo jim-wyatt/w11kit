@@ -12,12 +12,14 @@ Get-Updates.py: the catalog result parsing and the choice of the newest month.
 kitfetch.py: a URL that is not https:// is refused before anything is opened.
 dev/Get-ReleaseEvidence.py: only a passed test of a commit with the released commit's image-input
 hash, and nothing private in the output.
+The launchers: the menu lists each one, and cmd.exe never reads on in a file an update changed.
 
 No network, no files outside a temporary folder. dev/Test-KitSyntax.sh and the lint
 workflow run it.
 """
 import importlib.util
 import os
+import re
 import struct
 import sys
 import unittest
@@ -207,6 +209,11 @@ class HttpsOnly(unittest.TestCase):
                 kitfetch.get(url)
 
 
+class HonestUserAgent(unittest.TestCase):
+    def test_no_browser_no_version_no_address(self):
+        self.assertEqual(kitfetch.UA, {'User-Agent': 'W11Kit'})
+
+
 class ReleaseEvidence(unittest.TestCase):
     MANIFEST = {
         'profile': 'test-pc', 'profileName': 'Test PC', 'builtVersion': '10.0.26300.1',
@@ -317,6 +324,12 @@ class ReleaseEvidence(unittest.TestCase):
             put('New.cmd', 'z')
             c5 = commit('new launcher')
             self.assertNotEqual(ev.image_hash(c4, d), ev.image_hash(c5, d))
+            put('launchers/Run-Build.cmd', 'z')
+            c6 = commit('launchers folder')
+            self.assertNotEqual(ev.image_hash(c5, d), ev.image_hash(c6, d))
+            put('launchers/Run-Build.cmd', 'changed')
+            c7 = commit('launcher in the folder')
+            self.assertNotEqual(ev.image_hash(c6, d), ev.image_hash(c7, d))
             # the check: same inputs pass, changed inputs and unknown commits are refused
             m = dict(self.MANIFEST, kitRevision='build-1 (git %s)' % c1[:7])
             self.assertEqual(ev.check_commit(m, c2, d), '')
@@ -325,9 +338,10 @@ class ReleaseEvidence(unittest.TestCase):
             self.assertTrue(ev.check_commit(dict(self.MANIFEST, kitRevision='build-1'), c2, d))   # no commit named
             self.assertTrue(ev.check_commit(dict(self.MANIFEST, kitRevision='build-1 (git %s-dirty)' % c1[:7]), c2, d))
             # the recipe in the evidence gives the same hash
-            sh = ev.RECIPE.replace('<tag>', c2)
-            out = subprocess.run(['bash', '-c', 'cd "$0" && ' + sh, d], capture_output=True, text=True).stdout.split()[0]  # nosec B607
-            self.assertEqual(out, ev.image_hash(c2, d))
+            for c in (c2, c7):   # without and with the launchers folder
+                sh = ev.RECIPE.replace('<tag>', c)
+                out = subprocess.run(['bash', '-c', 'cd "$0" && ' + sh, d], capture_output=True, text=True).stdout.split()[0]  # nosec B607
+                self.assertEqual(out, ev.image_hash(c, d))
             text = ev.evidence('1.0', self.RESULT, self.LOG, self.MANIFEST, ev.image_hash(c2, d))
             self.assertIn(ev.image_hash(c2, d), text)
             self.assertEqual(ev.check(text, ev.secrets_of(self.MANIFEST)), [])
@@ -354,6 +368,29 @@ class ReleaseEvidence(unittest.TestCase):
             self.assertEqual(ev.denied('see secret-host.example', deny, allow), [])
             self.assertEqual(ev.denied('upper only in CAPS: UPPER', deny), ['deny-list line 3'])
             self.assertEqual(ev.denied('upper in lower case', deny), [])
+
+
+class Launchers(unittest.TestCase):
+    @staticmethod
+    def read(*path):
+        with open(os.path.join(KIT, *path), 'rb') as f:
+            return f.read()
+
+    def test_menu_lists_every_launcher(self):
+        menu = re.findall(r"File = '([^']+)'", self.read('scripts', 'Start-KitMenu.ps1').decode())
+        self.assertEqual(sorted(menu), sorted(os.listdir(os.path.join(KIT, 'launchers'))))
+
+    def test_top_level(self):
+        top = [n for n in os.listdir(KIT) if n.endswith('.cmd')]
+        self.assertEqual(top, ['Start-W11Kit.cmd'])
+
+    def test_last_part_is_one_block(self):
+        files = [('launchers', n) for n in os.listdir(os.path.join(KIT, 'launchers'))] + [('Start-W11Kit.cmd',)]
+        for f in files:
+            text = self.read(*f).decode('ascii')
+            self.assertEqual(text.count('\n'), text.count('\r\n'), f)
+            # the kit's script, then nothing outside the block that started it
+            self.assertRegex(text, r'\r\n\(\r\n    powershell [^\r\n]*\r\n(    [^\r\n]*\r\n)*    exit /b[^\r\n]*\r\n\)\r\n$', f)
 
 
 if __name__ == '__main__':

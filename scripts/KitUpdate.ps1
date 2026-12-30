@@ -36,7 +36,7 @@ function Update-KitToSignedRelease([string]$KitRoot, [string]$GitExe) {
     }
     $signers = Join-Path $KitRoot 'config\release-signers'
     if (-not (Test-Path -LiteralPath $signers -PathType Leaf)) {
-        return (& $res 'Failed' $null 'This kit has no list of release keys (config\release-signers), so no update can be checked. Get the newest release from the project page (docs\GUIDE.md, step 2).')
+        return (& $res 'Failed' $null 'This kit has no list of release keys (config\release-signers), so no update can be checked. Get the newest release from the project page (https://jim-wyatt.github.io/w11kit/docs/GUIDE.html#step-2-get-the-kit).')
     }
     $trusted = Join-Path ([IO.Path]::GetTempPath()) ('w11kit-signers-' + [guid]::NewGuid().ToString('N'))
     try {

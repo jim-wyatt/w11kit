@@ -231,7 +231,7 @@ function Test-WorkFreeSpace {
         $r = @(Get-ChildItem -LiteralPath $rel -Directory -Force | ForEach-Object { '{0} {1}' -f $_.Name, (Format-Gb (Get-TreeBytes $_.FullName)) })
         if ($r.Count) { $relText = " Releases kept: $($r -join '; ')." }
     }
-    throw ('Not enough free disk space to start: {0:N1} GB free on {1}, {2:N0} GB needed. The work folder {3} uses {4}; the largest: {5}.{6} The rest of the drive ({7}) is not the kit''s: free space there, or remove old ISOs (docs/TROUBLESHOOTING.md, "Freeing space").' -f $freeGB, $drive.Name, $MinFreeGB, $WorkRoot, (Format-Gb $sum), $top, $relText, (Format-Gb ($drive.TotalSize - $drive.AvailableFreeSpace - $sum)))
+    throw ('Not enough free disk space to start: {0:N1} GB free on {1}, {2:N0} GB needed. The work folder {3} uses {4}; the largest: {5}.{6} The rest of the drive ({7}) is not the kit''s: free space there, or remove old ISOs (https://jim-wyatt.github.io/w11kit/docs/TROUBLESHOOTING.html#freeing-space).' -f $freeGB, $drive.Name, $MinFreeGB, $WorkRoot, (Format-Gb $sum), $top, $relText, (Format-Gb ($drive.TotalSize - $drive.AvailableFreeSpace - $sum)))
 }
 
 if ($Memory) { Test-JobMemory }

@@ -89,7 +89,7 @@ function Resolve-KitProfile([string]$KitRoot, [string]$Id) {
         $path = Join-Path $root "$Id\profile.json"
         if (-not (Test-Path -LiteralPath $path)) {
             $known = @(Get-ChildItem $root -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'profile.json') } | ForEach-Object Name)
-            throw "Profile '$Id' not found ($path). Known profiles: $($known -join ', '). Make one for this PC with New-Profile.cmd (docs\reference\PROFILES.md), or check the spelling (the folder name under profiles\)."
+            throw "Profile '$Id' not found ($path). Known profiles: $($known -join ', '). Make one for this PC with New-Profile.cmd (https://jim-wyatt.github.io/w11kit/docs/reference/PROFILES.html), or check the spelling (the folder name under profiles\)."
         }
         $reason = 'given with -Profile'
     } else {
@@ -111,7 +111,7 @@ function Resolve-KitProfile([string]$KitRoot, [string]$Id) {
     try { $p = [IO.File]::ReadAllText($path) | ConvertFrom-Json } catch { throw "Profile $path is not valid JSON: $($_.Exception.Message)" }
     $problems = @(Test-KitProfile $p (Split-Path (Split-Path $path -Parent) -Leaf))
     if ($problems.Count) {
-        throw "Profile $path is invalid (see docs\reference\PROFILES.md):`n  - $($problems -join "`n  - ")"
+        throw "Profile $path is invalid (see https://jim-wyatt.github.io/w11kit/docs/reference/PROFILES.html):`n  - $($problems -join "`n  - ")"
     }
     [pscustomobject]@{
         Profile        = $p

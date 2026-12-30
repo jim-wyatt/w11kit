@@ -17,7 +17,7 @@ files, the security baselines (with their SHA-256), the image checks and the VM 
 summary, as Test-IsoInHyperV.ps1 printed it.
 
 Refused: a test that did not pass, and a test of a commit whose image inputs differ from the
-release commit's. Image inputs: config, payload, profiles, scripts and the launchers (*.cmd);
+release commit's. Image inputs: config, payload, profiles, scripts and the launchers (launchers/, *.cmd);
 their hash (--image-hash, below) is the same for any two commits that changed only docs, dev
 tools, CI files or the like, so a test stays valid across them. The tested commit is the
 manifest's kitRevision; a build with no commit in it is refused. The release commit is --commit,
@@ -58,13 +58,14 @@ def git(repo, *args):
 
 def image_lines(commit, repo=KIT):
     """The text the image-input hash is made of: '<git object id> <path>' per line, for the
-    trees config, payload, profiles, scripts and every top-level *.cmd file, sorted by path."""
+    trees config, payload, profiles, scripts and launchers (a commit before that folder has
+    none), and every top-level *.cmd file, sorted by path."""
     top = git(repo, 'ls-tree', commit).splitlines()   # '<mode> <type> <oid>\t<name>'
     found = {}
     for l in top:
         meta, name = l.split('\t', 1)
         oid = meta.split()[2]
-        if name in IMAGE_DIRS or name.endswith('.cmd'):
+        if name in IMAGE_DIRS or name == 'launchers' or name.endswith('.cmd'):
             found[name] = oid
     missing = [d for d in IMAGE_DIRS if d not in found]
     if missing:
@@ -73,7 +74,7 @@ def image_lines(commit, repo=KIT):
 
 
 # The recompute recipe, for the evidence file and the docs (<tag> is the release tag)
-RECIPE = ("for p in config payload profiles scripts $(git ls-tree --name-only <tag> | grep '[.]cmd$'); "
+RECIPE = ("for p in config payload profiles scripts $(git ls-tree --name-only <tag> | grep -e '^launchers$' -e '[.]cmd$'); "
           "do echo \"$(git rev-parse <tag>:$p) $p\"; done | LC_ALL=C sort -k2,2 | sha256sum")
 
 
@@ -246,7 +247,7 @@ def evidence(release, result, log, manifest, image=None):
     if image:
         md += ['', '## Image inputs', '',
                'The test counts for any commit with this hash: the git object ids of `config`,',
-               '`payload`, `profiles`, `scripts` and each top-level `*.cmd` file, one line',
+               '`payload`, `profiles`, `scripts`, `launchers` and each top-level `*.cmd` file, one line',
                '`<id> <path>` each, sorted by path, then SHA-256. Recompute it from the release',
                'tag with plain git (`<tag>` is the release tag):', '', '```', RECIPE, '```']
     md += ['', '## Security baselines', '']

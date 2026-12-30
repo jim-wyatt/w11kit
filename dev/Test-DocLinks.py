@@ -10,6 +10,10 @@ fenced code block or a code span, and anchors on files that aren't Markdown.
 Anchors follow GitHub's rule: lower case, punctuation dropped, spaces to hyphens, and
 `-1`, `-2`, ... for a repeated heading.
 
+Links to the website (https://jim-wyatt.github.io/w11kit/<page>.html#anchor), in any text
+file (the kit's messages use them), are checked the same way against the Markdown file the
+page is made from: `docs/X.html` is `docs/X.md`, `project/X.html` is `.github/X.md`.
+
 Files: in a git checkout, the tracked files plus new ones that aren't ignored;
 anywhere else (the public export's tree), every *.md under the folder.
 
@@ -54,6 +58,43 @@ def markdown_files(root):
         pass
     return sorted(f for f in root.rglob('*.md')
                   if f.is_file() and '.git' not in f.relative_to(root).parts)
+
+
+SITE_URL = 'https://jim-wyatt.github.io/w11kit/'
+SITE = re.compile(re.escape(SITE_URL) + r'([\w./-]*?)(?:\.html)?(?:#([\w-]+))?(?=[\s)"\'>,;.]*(?:[\s)"\'>,;]|$))')
+
+
+def text_files(root):
+    """Every tracked + new text file in a git checkout (the website links in messages)."""
+    paths = None
+    try:   # Bandit B607 (git from PATH): a maintainer's PC or the CI runner
+        top = subprocess.run(['git', '-C', str(root), 'rev-parse', '--show-toplevel'],  # nosec B607
+                             capture_output=True, text=True, check=True)
+        if Path(top.stdout.strip()).resolve() == root:
+            out = subprocess.run(['git', '-C', str(root), 'ls-files', '-z', '--cached', '--others',  # nosec B607
+                                  '--exclude-standard'], capture_output=True, check=True).stdout.decode('utf-8')
+            paths = [root / f for f in out.split('\0') if f]
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    if paths is None:   # not a checkout (the public export's tree): every file
+        paths = [f for f in root.rglob('*') if '.git' not in f.relative_to(root).parts]
+    files = []
+    for path in paths:
+        if path.is_file():
+            try:
+                files.append((path, path.read_text(encoding='utf-8-sig')))
+            except (UnicodeDecodeError, OSError):
+                pass   # a binary file
+    return files
+
+
+def site_source(root, page):
+    """The Markdown file a website page is made from (None: the front page)."""
+    if page in ('', 'index'):
+        return None
+    if page.startswith('project/'):
+        return root / '.github' / (page[len('project/'):] + '.md')
+    return root / (page + '.md')
 
 
 def slug(heading):
@@ -158,7 +199,28 @@ def main(argv):
                     if unquote(fragment).lower() not in anchors[dest]:
                         print(f'{name}:{n}: {target}: no heading for #{fragment} in {dest_rel}')
                         broken += 1
-    summary = f'{checked} relative link(s) in {len(files)} Markdown file(s): {broken} broken'
+    site_checked = 0
+    for f, text in text_files(root):
+        name = f.relative_to(root).as_posix()
+        for n, line in enumerate(text.splitlines(), 1):
+            for m in SITE.finditer(line):
+                site_checked += 1
+                page, fragment = m.group(1).rstrip('/'), m.group(2)
+                dest = site_source(root, page)
+                if dest is None:
+                    continue
+                if not dest.is_file():
+                    print(f'{name}:{n}: {m.group(0)}: no {dest.relative_to(root).as_posix()} for this page')
+                    broken += 1
+                    continue
+                if fragment:
+                    if dest not in anchors:
+                        anchors[dest] = anchors_of(dest)
+                    if fragment.lower() not in anchors[dest]:
+                        print(f'{name}:{n}: {m.group(0)}: no heading for #{fragment} in '
+                              f'{dest.relative_to(root).as_posix()}')
+                        broken += 1
+    summary = f'{checked} relative link(s) in {len(files)} Markdown file(s), {site_checked} website link(s): {broken} broken'
     print(('DOC LINKS FAIL: ' if broken else 'DOC LINKS OK: ') + summary)
     return 1 if broken else 0
 
