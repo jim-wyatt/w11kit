@@ -18,6 +18,9 @@ git-ignored; `-WorkRoot` moves it).
 
 ## The pipeline
 
+The user starts `Start-W11Kit.cmd` (a menu, `scripts/Start-KitMenu.ps1`); the `.cmd` files below are in
+`launchers/` ([why](docs/dev/DECISIONS.md#one-launcher-at-the-top)).
+
 | Step | Entry point | What it does |
 |---|---|---|
 | Prepare | `Run-Prepare.cmd` → `scripts/Prepare-BuildPc.ps1` | Checks the build PC (edition, x64, virtualization, Defender settings that block DISM, free space) and offers to install the build tools and Hyper-V. |
@@ -25,7 +28,7 @@ git-ignored; `-WorkRoot` moves it).
 | Profile | `New-Profile.cmd` → `scripts/New-HardwareProfile.ps1` | Writes a profile from the running install. `scripts/KitProfile.ps1` resolves and validates profiles. |
 | Harvest | `Run-Harvest.cmd` → `scripts/Invoke-DriverHarvest.ps1` | Exports the running install's drivers and keeps the profile's providers (never class `Firmware`) in `<work>\DriverExport\_Curated`. |
 | Downloads | `scripts/Get-Updates.py`, `scripts/Get-Baselines.py`, `scripts/Get-Installers.py` | Pinned in `config/updates.json`, `config/baselines/<id>/source.json` and `config/installers.json`. |
-| Build | `Run-Build.cmd` → `scripts/Invoke-KitLauncher.ps1` → `scripts/Build-Iso.ps1` | The launcher prints the notice, reads this PC's keyboard, formats, time zone and country before it elevates, and asks the questions, in this order: update the kit, old update pins, tools, downloads, profile, drivers, Defender's protection; after the build, the VM test. `Build-Iso.ps1` never asks. |
+| Build | `Run-Build.cmd` → `scripts/Invoke-KitLauncher.ps1` → `scripts/Build-Iso.ps1` | The launcher prints the notice, reads this PC's keyboard, formats, time zone and country before it elevates, and asks the questions, in this order: update the kit, old update pins, tools, an unknown Windows ISO, downloads, profile, drivers, settings, Defender's protection; after the build, the VM test. `Build-Iso.ps1` never asks. |
 | VM test | `Run-VmTest.cmd` → `scripts/Test-IsoInHyperV.ps1` | Hands-off install in a Hyper-V VM with Secure Boot and a TPM, graded against `config/vm-expected.json`: `RESULT: PASS` or `RESULT: FAIL`. |
 
 `Build-Iso.ps1`, in order:
@@ -91,7 +94,7 @@ Details: [docs/dev/BUILD-INTERNALS.md](docs/dev/BUILD-INTERNALS.md).
 **Before every commit**
 
 - Run the syntax gate: `bash dev/Test-KitSyntax.sh` (PowerShell 5.1 parser, Python, bash, JSON,
-  the profiles with `dev/Test-Profiles.py`, and the doc links with `dev/Test-DocLinks.py`; it
+  the profiles with `dev/Test-Profiles.ps1`, and the doc links with `dev/Test-DocLinks.py`; it
   takes seconds).
 - A change to what the image contains is proven by the Hyper-V VM test
   ([docs/dev/TESTING.md](docs/dev/TESTING.md#the-hyper-v-vm-test)).
@@ -102,7 +105,7 @@ Details: [docs/dev/BUILD-INTERNALS.md](docs/dev/BUILD-INTERNALS.md).
 |---|---|
 | [README.md](README.md) | What the kit is, status, layout |
 | [docs/GUIDE.md](docs/GUIDE.md), [AFTER-INSTALL](docs/AFTER-INSTALL.md), [MONTHLY](docs/MONTHLY.md) | The user's path |
-| [TROUBLESHOOTING](docs/TROUBLESHOOTING.md), [GLOSSARY](docs/GLOSSARY.md) | The kit's messages; terms |
+| [TROUBLESHOOTING](docs/TROUBLESHOOTING.md), [GLOSSARY](docs/GLOSSARY.md), [COMPATIBILITY](docs/COMPATIBILITY.md) | The kit's messages; terms; the PCs it was tried on |
 | [CONFIGURATION](docs/reference/CONFIGURATION.md), [SECURITY-BASELINE](docs/reference/SECURITY-BASELINE.md) | What the image sets; every security setting and override |
 | [BUILD-OPTIONS](docs/reference/BUILD-OPTIONS.md), [PROFILES](docs/reference/PROFILES.md), [DRIVERS](docs/reference/DRIVERS.md), [REMOVED-APPS](docs/reference/REMOVED-APPS.md) | Switches and outputs; profiles; driver rules; app removals |
 | [docs/dev/DECISIONS.md](docs/dev/DECISIONS.md) | Why the kit is the way it is |

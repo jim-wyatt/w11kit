@@ -21,6 +21,8 @@
       path: docs/TROUBLESHOOTING.md
     - label: Glossary
       path: docs/GLOSSARY.md
+    - label: Tried PCs
+      path: docs/COMPATIBILITY.md
 - title: Reference
   id: reference
   items:

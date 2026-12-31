@@ -72,7 +72,12 @@ if (-not $WorkRoot) {
 }
 if (-not $Tools) { $Tools = @('git', 'python', 'adk') }
 if ($IncludeHyperV -and $Tools -notcontains 'hyperv') { $Tools = @($Tools) + 'hyperv' }
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+# Shared helpers (scripts\KitCommon.ps1). From an ISO's BuildInputs, where the kit is not back
+# yet, the copy next to the pin file (the build puts both there).
+$common = if ($KitRoot -and (Test-Path -LiteralPath (Join-Path "$KitRoot".TrimEnd('\') 'scripts\KitCommon.ps1'))) { Join-Path "$KitRoot".TrimEnd('\') 'scripts\KitCommon.ps1' }
+          else { Join-Path (Split-Path -Parent $Config) 'KitCommon.ps1' }
+. ([scriptblock]::Create([IO.File]::ReadAllText($common)))
+$isAdmin = Test-KitAdmin
 if (-not $isAdmin -and -not $Check) { throw 'Installing the build tools needs elevation: use Run-Prepare.cmd, or add -Check to only report.' }
 
 $cfg = Get-Content -Raw -LiteralPath $Config | ConvertFrom-Json
@@ -108,23 +113,6 @@ function Update-ProcessPath {
         Where-Object { $_ }) -join ';'
 }
 
-function Find-Oscdimg {
-    # The same search as the build: a copy restored from an ISO's BuildInputs, then the ADK, then PATH;
-    # each only if validly signed by exactly the ADK's pinned signer (config\installers.json 'adk').
-    $signer = "$(if ($pins['adk'].signer) { $pins['adk'].signer } else { 'CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US' })"
-    $local = Join-Path $WorkRoot 'tools\Oscdimg\oscdimg.exe'
-    $c = @($local,
-        "${env:ProgramFiles(x86)}\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe",
-        "$env:ProgramFiles\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe",
-        (Get-Command oscdimg.exe -ErrorAction SilentlyContinue).Source) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
-    foreach ($x in $c) {
-        $sig = Get-AuthenticodeSignature -LiteralPath $x
-        if ($sig.Status -eq 'Valid' -and "$($sig.SignerCertificate.Subject)" -ceq $signer) { return $x }
-        Write-Warning "Ignoring ${x}: not validly signed by '$signer' (status $($sig.Status), signer '$($sig.SignerCertificate.Subject)')."
-    }
-    return $null
-}
-
 # State of one tool: Present = $true / $false / $null (unknown), Available = can it be installed here
 function Get-ToolState([string]$Tool) {
     $s = [pscustomobject]@{ Tool = $Tool; Name = $names[$Tool]; Present = $false; Available = $true; Version = ''; Path = ''; Detail = ''; Restart = $false }
@@ -157,7 +145,7 @@ function Get-ToolState([string]$Tool) {
             }
         }
         'adk' {
-            $osc = Find-Oscdimg
+            $osc = Find-KitOscdimg -WorkRoot $WorkRoot -Signer "$($pins['adk'].signer)"
             if ($osc) {
                 $s.Present = $true; $s.Path = $osc
                 $s.Version = "$((Get-Item -LiteralPath $osc).VersionInfo.ProductVersion)".Trim()
@@ -186,15 +174,13 @@ function Get-ToolState([string]$Tool) {
     $s
 }
 
-function Get-Sha256([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToUpper() }
-
 # The pinned installer, verified, in a private folder only this (elevated) account can write to.
 # Returns the path of the private copy; the caller deletes its folder.
 function Get-VerifiedInstaller($Pin) {
     $want = "$($Pin.sha256)".ToUpper()
     $cache = if ($Pin.tool -eq 'adk') { Join-Path $WorkRoot 'tools' } else { $installerDir }
     $found = @((Join-Path $cache $Pin.file), (Join-Path $installerDir $Pin.file)) |
-        Where-Object { (Test-Path -LiteralPath $_) -and (Get-Sha256 $_) -eq $want } | Select-Object -First 1
+        Where-Object { (Test-Path -LiteralPath $_) -and (Get-KitSha256 $_) -eq $want } | Select-Object -First 1
     if ($found) { Write-Host "    using $found (SHA-256 OK)" }
     else {
         $found = Join-Path $cache $Pin.file
@@ -205,7 +191,7 @@ function Get-VerifiedInstaller($Pin) {
         $part = "$found.part"
         $oldPref = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'   # PS 5.1's progress bar slows downloads a lot
         try { Invoke-WebRequest -UseBasicParsing -Uri $Pin.url -OutFile $part } finally { $ProgressPreference = $oldPref }
-        $got = Get-Sha256 $part
+        $got = Get-KitSha256 $part
         if ($got -ne $want) {
             Remove-Item -LiteralPath $part -Force
             throw "$($Pin.file): SHA-256 $got does not match the pinned $want (config\installers.json). Deleted, not run."
@@ -218,7 +204,7 @@ function Get-VerifiedInstaller($Pin) {
     $exe = Join-Path $priv $Pin.file
     try {
         Copy-Item -LiteralPath $found -Destination $exe
-        if ((Get-Sha256 $exe) -ne $want) { throw "$($Pin.file): SHA-256 changed while copying. Not run." }
+        if ((Get-KitSha256 $exe) -ne $want) { throw "$($Pin.file): SHA-256 changed while copying. Not run." }
         $sig = Get-AuthenticodeSignature -LiteralPath $exe
         $subject = "$($sig.SignerCertificate.Subject)"
         if ($sig.Status -ne 'Valid') { throw "$($Pin.file): Authenticode signature is $($sig.Status) ($($sig.StatusMessage)). Not run." }

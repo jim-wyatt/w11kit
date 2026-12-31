@@ -67,7 +67,9 @@ if (-not $KitRoot) { $KitRoot = $defaultKit }
 $KitRoot = [IO.Path]::GetFullPath($KitRoot).TrimEnd('\')
 if ($KitRoot -notmatch '^[A-Za-z]:\\.') { throw "-KitRoot must be a folder on a local drive (not a drive root or a network path): $KitRoot" }
 $workRoot = Join-Path $KitRoot 'work'
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+# Shared helpers: KitCommon.ps1, which the build puts next to this script in BuildInputs
+. ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $Root 'KitCommon.ps1'))))
+$isAdmin = Test-KitAdmin
 # (Not elevated into another folder than the default: a test restore.)
 if (-not $isAdmin -and $KitRoot -ieq $defaultKit) { throw 'Run elevated (Restore-BuildInputs.cmd asks for it).' }
 $manifestPath = Join-Path $Root 'manifest.json'
@@ -79,7 +81,6 @@ foreach ($f in $manifest.files) {
     if ("$($f.dest)" -notmatch '^work\\[^:]+$' -or "$($f.dest)" -match '(^|\\)\.\.(\\|$)') { throw "manifest.json lists '$($f.dest)', which is not a path in the kit's work folder: this BuildInputs folder is not from this version of the kit. Use the Restore-BuildInputs.cmd that is on the same stick as the manifest." }
 }
 
-function Get-Sha256([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
 # A folder this creates: writable by administrators only from the start, as scripts\KitAcl.ps1
 # makes the kit and its work folder (everything restored below inherits it). Not elevated
 # (a test restore): a plain folder.
@@ -117,7 +118,7 @@ foreach ($f in $manifest.files) {
     $n++
     $dest = Join-Path $KitRoot $f.dest
     $label = "[$n/$(@($manifest.files).Count)] $($f.dest)"
-    if ((Test-Path -LiteralPath $dest) -and (Get-Item -LiteralPath $dest).Length -eq $f.size -and (Get-Sha256 $dest) -eq $f.sha256) {
+    if ((Test-Path -LiteralPath $dest) -and (Get-Item -LiteralPath $dest).Length -eq $f.size -and (Get-KitSha256 $dest) -eq $f.sha256) {
         Write-Host "$label already in place"
         continue
     }
@@ -196,7 +197,7 @@ if ($kitState -eq 'clone') {
     Write-Host "No kit bundle ($bundleRel) in these build inputs: get the kit from its repository (git clone <url>) into another folder." -ForegroundColor Yellow
 } else {
     # The bundle again, right before it is used (it was verified when it was restored)
-    if ((Get-Sha256 $bundle) -ne $bundleEntry.sha256) { throw "$bundle changed since it was restored (SHA-256 mismatch): run Restore-BuildInputs.cmd again." }
+    if ((Get-KitSha256 $bundle) -ne $bundleEntry.sha256) { throw "$bundle changed since it was restored (SHA-256 mismatch): run Restore-BuildInputs.cmd again." }
     Write-Host "Checking the kit out into $KitRoot"
     $tmpClone = Join-Path $workRoot 'kit\clone.tmp'
     if (Test-Path -LiteralPath $tmpClone) { Remove-Item -LiteralPath $tmpClone -Recurse -Force }   # an interrupted earlier run
@@ -224,7 +225,7 @@ if ($localFiles.Count) {
             if ("$r" -match '(^|\\)\.\.(\\|$)|^\\|:') { continue }   # kit-relative paths only
             $src = Join-Path $localRoot $r; $dst = Join-Path $KitRoot $r
             if (-not (Test-Path -LiteralPath $src)) { continue }
-            if ((Test-Path -LiteralPath $dst) -and (Get-Sha256 $dst) -ne (Get-Sha256 $src)) {
+            if ((Test-Path -LiteralPath $dst) -and (Get-KitSha256 $dst) -ne (Get-KitSha256 $src)) {
                 Write-Host "Kept $dst (it differs from the one in the build inputs: $src)" -ForegroundColor Yellow
                 continue
             }
@@ -239,8 +240,8 @@ Write-Host ''
 if ($kitState -in 'clone', 'restored') {
     Write-Host 'Next, in a new administrator terminal (new, so it sees Git; administrator, because only administrators can change the kit folder):'
     if ($kitState -eq 'restored') { Write-Host "  git -C `"$KitRoot`" remote set-url origin <your-remote>     point the kit at your own repository" }
-    Write-Host "  $KitRoot\Run-Prepare.cmd     installs the build tools (Python, Windows ADK) and checks the PC"
-    Write-Host '(or just start Run-Build.cmd: it offers to install them). docs\reference\BUILD-OPTIONS.md, "Run-Prepare.cmd".'
+    Write-Host "  $KitRoot\launchers\Run-Prepare.cmd     installs the build tools (Python, Windows ADK) and checks the PC"
+    Write-Host "(or start $KitRoot\Start-W11Kit.cmd and choose 4, Run-Build.cmd: it offers to install them). https://jim-wyatt.github.io/w11kit/docs/reference/BUILD-OPTIONS.html#run-preparecmd."
     if (@($manifest.files | Where-Object { "$($_.dest)" -like 'work\baselines\*.zip' }).Count) { Write-Host "Microsoft's security baseline zips are in $workRoot\baselines: the build imports them itself (it needs Python 3, one of the build tools)." }
     Write-Host "Everything the kit downloads or makes is in $workRoot."
 } elseif ($localPending) {

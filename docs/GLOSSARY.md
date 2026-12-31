@@ -338,7 +338,8 @@ never only on the encrypted PC.
 A small, hidden part of the disk (under 1 GB, after Windows) that holds
 [WinRE](#winre-windows-recovery-environment), the rescue tools. Setup creates it when you install
 onto empty (unallocated) space. It must be outside `C:`, because the rescue tools have to start
-when `C:` is encrypted or broken.
+when `C:` is encrypted or broken. First-boot setup makes it larger when it has too little room for
+WinRE's updates ([Recovery](reference/CONFIGURATION.md#recovery)).
 
 ### Rufus
 
@@ -442,7 +443,7 @@ only on this PC, so it is safer than reusing a password.
 ### winget
 
 Windows' own command-line tool for installing and updating programs (`winget install …`,
-`winget upgrade`). It works in your daily account.
+`winget upgrade`). Run it as your daily account, not in an administrator window.
 
 ### WinRE (Windows Recovery Environment)
 

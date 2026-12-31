@@ -12,7 +12,11 @@ in the reference pages ([CONFIGURATION](../reference/CONFIGURATION.md),
 - [Hardware in profiles, your choices in settings](#hardware-in-profiles-your-choices-in-settings)
 - [Neutral shipped defaults](#neutral-shipped-defaults)
 - [Windows 11 Pro 26H2, x64](#windows-11-pro-26h2-x64)
+- [Supported Windows 11 hardware only](#supported-windows-11-hardware-only)
+- [Windows 10 22H2 builds with the ADK's DISM](#windows-10-22h2-builds-with-the-adks-dism)
+- [An unknown ISO is accepted by pasting Microsoft's hash](#an-unknown-iso-is-accepted-by-pasting-microsofts-hash)
 - [One work folder](#one-work-folder)
+- [One launcher at the top](#one-launcher-at-the-top)
 
 **Drivers and firmware**
 
@@ -124,6 +128,59 @@ or source. Another display language waits for account creation that doesn't name
 English, and for a VM test in that language; keyboard, formats, time zone and country are
 settings of their own.
 
+### Supported Windows 11 hardware only
+
+**Decision.** The kit makes an image only for a PC that meets Windows 11's hardware
+requirements, as Microsoft's hardware readiness script checks them: a supported 64-bit processor
+with 2 or more logical processors above 1 GHz, TPM 2.0, Secure Boot capable UEFI firmware, 4 GB
+of memory and a 64 GB system drive (`scripts/KitHardware.ps1`). It bypasses none of them: no
+registry key that skips Setup's checks, no image without the TPM. `Run-Prepare.cmd` reports each
+requirement for this PC; `Run-Build.cmd` stops before any download when it would build for this
+PC and this PC fails one; `New-Profile.cmd` makes no profile for such a PC. A build for another
+PC (`-Profile`) and a virtual machine are not checked: the PC being reinstalled is what counts.
+
+**Why.** The kit's protection rests on these parts: BitLocker and Windows Hello keep their keys
+in the TPM, Secure Boot and the 2023 boot manager need UEFI, and the baselines turn on memory
+integrity (HVCI), which needs virtualization-based security. On an unsupported PC Microsoft
+doesn't promise updates, so a PC the kit installed could stop getting security fixes.
+
+**Cost.** A PC that can't run Windows 11 can't be installed with the kit; it stays on the Windows
+it has. It can still build an image for another PC. Secure Boot that is possible but off doesn't
+stop a build, because it is turned on in the BIOS before the install. The checks follow Microsoft's
+script: a processor list that changes needs a change to `KitHardware.ps1` and its test.
+
+### Windows 10 22H2 builds with the ADK's DISM
+
+**Decision.** A PC that runs Windows 10 22H2 (build 19045) can be the build PC, so that a
+Windows 10 holdout builds on the PC they have and installs Windows 11 over it. Its build services
+the image with the DISM of the Windows ADK Deployment Tools, which the kit installs anyway (for
+`oscdimg`). Other Windows versions older than 24H2 stay refused.
+
+**Why.** Windows 10's own DISM is too old for a 26H2 image. Microsoft supports servicing a
+Windows 11 image on a Windows 10 host "using the Windows 11 version of DISM", which the ADK
+provides ([DISM supported platforms](https://learn.microsoft.com/windows-hardware/manufacture/desktop/dism-supported-platforms)).
+Windows 10 22H2 is the last Windows 10 release, and the one holdouts run.
+
+**Cost.** The ADK's PowerShell module must be loaded before any DISM cmdlet in the build's
+PowerShell process: the build loads it first and stops if the cmdlets don't come from it. It
+loads only with the execution policy `Run-Build.cmd` sets for its own process. Windows 10 no
+longer gets security updates without Extended Security Updates. Drivers harvested from Windows 10
+may not all suit Windows 11, and the Windows 10 test ran in a Hyper-V VM, whose devices say
+nothing about a real PC's drivers. It is not repeated for every release: a change to how the build
+finds or loads DISM needs it again.
+
+### An unknown ISO is accepted by pasting Microsoft's hash
+
+**Decision.** When the kit doesn't know the Windows ISO, `Run-Build.cmd` asks for the SHA-256 on
+Microsoft's download page and compares it with the file. It doesn't show the file's own SHA-256
+before the answer.
+
+**Why.** The comparison is the only proof that the ISO is Microsoft's. A plain *Did you compare
+them? [y/N]* is answered `y` by people who didn't, and a hash on the screen gets pasted back.
+
+**Cost.** One trip to the browser for each ISO the kit doesn't list. `Build-Iso.ps1` still asks
+nothing: it refuses the ISO and prints how to accept it by hand.
+
 ### One work folder
 
 **Decision.** Everything the kit downloads or makes is in `<kit>\work`: updates, baselines,
@@ -134,6 +191,23 @@ moves it. The folder is git-ignored.
 
 **Cost.** `git clean -x` in the kit folder would delete all of it (see
 [GOTCHAS](GOTCHAS.md#git)).
+
+### One launcher at the top
+
+**Decision.** The kit folder has one file to double-click, `Start-W11Kit.cmd`: a menu in the console
+that starts the launchers in `launchers/`, in the order of the guide. The launchers keep their
+names, their options and their UAC prompts, and work without the menu.
+
+**Why.** Six launchers side by side don't say which one comes first. The menu shows each launcher's
+name, because the kit's messages and pages use it. The menu is not elevated: `Run-Build.cmd` reads the
+keyboard, formats and time zone of the account that starts it.
+
+**Cost.** A shortcut or script that starts a launcher needs the new path. A kit from 0.1.4-beta or
+older runs its top-level `Run-Build.cmd` while it updates, and the update removes that file: the
+window closes before the result can be read ([GOTCHAS](GOTCHAS.md#launchers-and-elevation)). The
+update itself is complete. It happens once: the launchers in `launchers/` are read whole before they
+run. Keeping the old file at the top for a release would avoid it, at the price of a second file to
+double-click for every new user.
 
 ## Drivers and firmware
 
@@ -147,6 +221,11 @@ profile's providers. A driver from anywhere else is an override, with a document
 
 **Cost.** A PC whose current drivers are bad or missing needs an override. The harvest must run on
 the PC that will be reinstalled.
+
+A newer driver gets into the image only by installing it on that PC and harvesting again. There is no
+option that accepts files swapped into `_Curated` by hand: every driver in the image has then run on
+the PC first, and the harvest's hash list keeps one meaning. The cost is an install and a harvest for
+each newer driver.
 
 ### Windows Update does not deliver drivers
 
@@ -205,6 +284,12 @@ German keyboards.
 the stick stay private until both passwords are changed. When the build PC is the PC you
 reinstall, the passwords must be copied off it first
 ([BUILD-INTERNALS, Passwords](BUILD-INTERNALS.md#passwords)).
+
+**For builds nobody watches**, the file is encrypted to a certificate whose private key can't be
+exported from the PC it was made on. A copy of the file is then worthless to a thief, and to you once
+that PC is gone. So a second, optional recovery certificate can be given: its private key is made
+elsewhere and stays off the build PC. The cost: whoever holds that key can read every passwords file
+made since ([MAINTAINING](MAINTAINING.md#a-recovery-certificate)).
 
 ## Security
 
@@ -322,6 +407,23 @@ instead of sleeping keeps the key out of memory while the PC is off.
 leaves open, and what closes it, is in
 [SECURITY.md](../../.github/SECURITY.md#threat-model-what-is-left-open-and-what-closes-it). The validator
 warns until `C:` is encrypted.
+
+### Setup lays out the disk; first boot enlarges the recovery partition
+
+**Decision.** The answer file has no disk layout: Setup makes its default one on the space you
+choose. At first boot, when the recovery partition right after `C:` has less than 250 MB free,
+the kit follows Microsoft's procedure (KB5028997): `C:` shrinks by up to 250 MB and the recovery
+partition is recreated 250 MB larger. In any other layout it changes nothing.
+
+**Why.** A layout in the answer file would have the kit choose which disk to wipe. Setup's default
+recovery partition leaves less than the 250 MB free Microsoft asks for, and the monthly WinRE
+updates use more of it until one fails with `0x80070643`. At first boot the disk holds nothing
+but the fresh install, and BitLocker is still off.
+
+**Cost.** The first boot changes the partitions on the disk. If the step fails halfway, Windows RE
+can end up on `C:`, where it stops working once `C:` is encrypted; the validator warns, and the
+fix is to run the step again or follow KB5028997. The VM test starts from a recovery partition the
+size Setup made on the reference PC, so it proves the resize at every run.
 
 ### No second hardening tool
 
@@ -569,6 +671,15 @@ update refuses it ([SECURITY](../../.github/SECURITY.md#verifying-a-release)); c
 The history of `next` has a merge after each release, and publishing it is one more step after
 each batch ([MAINTAINING](MAINTAINING.md#publishing-an-interim-version)).
 
+**The weekly update check commits here too.** The public repository's `stale-pins` workflow adds one
+line a week to `docs/UPDATE-CHECKS.md` on `next`, also when nothing is newer: anyone can see that
+someone looked for out-of-band updates, and when. It runs on GitHub with the token GitHub makes for
+that run, so no credential is stored for it. The page is not in the working repository or in a
+release: `config/updates.json` would be the other place, but it is part of the
+[image-input hash](MAINTAINING.md#the-image-input-hash), and a weekly date there would ask for a new
+VM test every week. The cost: a workflow can push to `next`, so the job that does it runs no code from
+the repository.
+
 ### CI: the working repository proves, the public repository verifies
 
 **Decision.** Checks run on two sides, and only results cross between them.
@@ -594,12 +705,14 @@ logs, run numbers and host names to itself. What it publishes is the outcome: th
 with its VM-test line ([above](#interim-versions-on-the-public-branch-next)), and each release
 with its evidence ([above](#a-release-is-proven-by-the-vm-test)). The public repository's CI
 checks every change that arrives and the repository itself. Nothing is pushed to GitHub
-automatically: the build PC holds no GitHub credential, and every public commit and tag is
-pushed by the maintainer, who signs the tags. No public workflow runs on the build PC.
+automatically from the working side: its CI holds no GitHub credential, and every public commit and
+tag is pushed by the maintainer, who signs the tags. The one exception is made on GitHub itself: the
+weekly update check's line on `next` ([above](#interim-versions-on-the-public-branch-next)). No public
+workflow runs on the build PC.
 
 A VM test also proves a later commit that builds the same image. The proof is keyed on the
 *image-input hash*, not on the commit: the hash of the git object ids of `config`, `payload`,
-`profiles`, `scripts` and the launchers ([how](MAINTAINING.md#the-image-input-hash)). A docs-only
+`profiles`, `scripts`, `launchers` and the top-level launchers ([how](MAINTAINING.md#the-image-input-hash)). A docs-only
 change after a test does not cost another hour-long run; any change to what the image is built
 from does. The hash is computed from the commit the manifest names, by one function used for the
 release evidence and the `next` commit's VM-test line, and anyone can recompute it from the

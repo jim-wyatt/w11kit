@@ -248,7 +248,7 @@ function Get-KitSettings([string]$KitRoot, [string]$SettingsFile, [string]$ThisP
     # Windows' display language: English only for now. The answer file adds the accounts to the
     # groups by their English names (Administrators, Users), and no other language has had a VM test.
     if (-not (Get-KitLocaleProblem 'uiLanguage' $loc.uiLanguage) -and $loc.uiLanguage -cnotin 'en-US', 'en-GB') {
-        $problems.Add("locale.uiLanguage '$($loc.uiLanguage)': the kit builds English Windows only (en-US or en-GB) for now: its answer file names the account groups in English, and no other display language has been tested. Use the English Windows 11 ISO; your keyboard, formats, time zone and country can stay yours (docs\reference\CONFIGURATION.md, 'Another language').")
+        $problems.Add("locale.uiLanguage '$($loc.uiLanguage)': the kit builds English Windows only (en-US or en-GB) for now: its answer file names the account groups in English, and no other display language has been tested. Use the English Windows 11 ISO; your keyboard, formats, time zone and country can stay yours (https://jim-wyatt.github.io/w11kit/docs/reference/CONFIGURATION.html#another-language).")
     }
     $acc = $s.accounts
     $taken = New-Object System.Collections.Generic.List[string]

@@ -2,8 +2,12 @@
 # SPDX-FileCopyrightText: 2026 The W11Kit contributors
 # Stale pins: once a week, asks the Microsoft Update Catalog whether there are newer Windows
 # updates than the kit's pins (config/updates.json), and opens an issue when there are, so that
-# nobody builds from a kit that has quietly fallen behind. Downloads nothing, builds nothing,
-# changes nothing in the repository: scripts/Get-Updates.py --discover only reads the catalog.
+# nobody builds from a kit that has quietly fallen behind. Downloads nothing and builds nothing:
+# scripts/Get-Updates.py --discover only reads the catalog.
+#
+# Every check that worked, also one that finds nothing, adds one line to docs/UPDATE-CHECKS.md on
+# the branch next: one commit a week that shows the check was made. That page exists only on next;
+# dev/Publish-Next.sh keeps it there.
 #
 #   Get-Updates.py --discover   exit 0: newer updates than the pins; 3: none; else: an error
 #
@@ -16,7 +20,8 @@ on:
     - cron: '0 7 * * 3'   # Wednesdays 07:00 UTC: the morning after Patch Tuesday, and weekly after
   workflow_dispatch:
 
-# Read-only by default; only the job that opens the issue may write issues
+# Read-only by default; only the first job may write issues, and only the second one, which runs
+# no code from the repository, may write to it
 permissions:
   contents: read
 
@@ -27,6 +32,9 @@ jobs:
       contents: read
       issues: write
     timeout-minutes: 10
+    outputs:
+      build: ${{ steps.d.outputs.build }}
+      found: ${{ steps.d.outputs.found }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
@@ -41,6 +49,11 @@ jobs:
             3) echo "stale=false" >> "$GITHUB_OUTPUT" ;;
             *) echo "Get-Updates.py --discover failed (exit $rc)"; exit "$rc" ;;
           esac
+          # For the log line: the pinned build, and per group the newer KBs ('lcu KB1, dotnet KB2')
+          build=$(jq -r .lcuBuild config/updates.json)
+          found=$(sed -n 's/^CHANGED \([a-z]*\): .* -> /\1 /p' discover.txt | tr -d "[]',\r" | paste -sd, - | sed 's/,/, /g')
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "found=$found" >> "$GITHUB_OUTPUT"
       - name: Open an issue, or add the new list to the open one
         if: steps.d.outputs.stale == 'true'
         env:
@@ -78,3 +91,59 @@ jobs:
             echo 'To move the pins: `py scripts/Get-Updates.py --discover --write` in the kit folder, then a build and the VM test ([MAINTAINING, Monthly](docs/dev/MAINTAINING.md#monthly-move-the-pins)).'
           } > body.md
           gh issue create --repo "$REPO" --title "$title" --body-file body.md
+
+  record:
+    needs: discover
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    # One at a time: two runs would write the same page
+    concurrency:
+      group: stale-pins-record
+    steps:
+      - name: Add the check to docs/UPDATE-CHECKS.md on next
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BUILD: ${{ needs.discover.outputs.build }}
+          FOUND: ${{ needs.discover.outputs.found }}
+        run: |
+          page=docs/UPDATE-CHECKS.md
+          day=$(date -u +%F)
+          # What the first job read is put in a public page: only what it can be
+          [[ $BUILD =~ ^[0-9]+\.[0-9]+$ ]] || { echo "not a build number: $BUILD"; exit 1; }
+          [[ $FOUND =~ ^[A-Za-z0-9\ ,]*$ ]] || { echo "not a list of updates: $FOUND"; exit 1; }
+          for try in 1 2 3; do
+            sha=''
+            if gh api "repos/$REPO/contents/$page?ref=next" > cur.json 2> err.txt; then
+              sha=$(jq -r .sha cur.json)
+              jq -r .content cur.json | base64 -d > page.md
+            elif grep -q 'HTTP 404' err.txt; then
+              # The backticks are Markdown for the page, not command substitution
+              # shellcheck disable=SC2016
+              {
+                echo '# Update checks'
+                echo
+                echo 'Once a week the kit asks the Microsoft Update Catalog for Windows updates newer than its'
+                echo 'pins, out-of-band ones included. Each check adds one line here. This page is written by the'
+                echo 'stale-pins workflow, and only on the branch `next`.'
+                echo
+                echo '| Date (UTC) | Pins checked | Newer updates | Run |'
+                echo '|---|---|---|---|'
+              } > page.md
+            else
+              cat err.txt; exit 1
+            fi
+            echo "| $day | $BRANCH, build $BUILD | ${FOUND:-none} | [log]($RUN) |" >> page.md
+            jq -n --rawfile p page.md --arg m "Update check $day: ${FOUND:-nothing newer than the pins}" --arg sha "$sha" \
+              '{message: $m, branch: "next", content: ($p | @base64)} + (if $sha == "" then {} else {sha: $sha} end)' > put.json
+            if gh api -X PUT "repos/$REPO/contents/$page" --input put.json --jq .commit.html_url 2> err.txt; then exit 0; fi
+            cat err.txt
+            # 409: next moved in between; read the page again. Anything else won't get better
+            grep -q 'HTTP 409' err.txt || exit 1
+            sleep $((try * 5))
+          done
+          exit 1

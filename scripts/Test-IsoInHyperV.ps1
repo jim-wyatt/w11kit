@@ -62,7 +62,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+. ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $KitRoot 'scripts\KitCommon.ps1'))))
+$isAdmin = Test-KitAdmin
 if (-not $isAdmin) { throw 'Run elevated (use Run-VmTest.cmd).' }
 # Loaded as a scriptblock (Run-VmTest.cmd), $PSScriptRoot is empty: the launcher passes -KitRoot.
 if (-not $KitRoot -and $PSScriptRoot) { $KitRoot = Split-Path -Parent $PSScriptRoot }
@@ -72,31 +73,11 @@ if (-not $WorkRoot) { $WorkRoot = Join-Path $KitRoot 'work' }
 if (-not $WorkDir) { $WorkDir = Join-Path $WorkRoot 'vmtest' }
 # The work folder: writable by administrators only, like the build's (scripts\KitAcl.ps1)
 . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $KitRoot 'scripts\KitAcl.ps1'))))
-if (-not (Get-Module -ListAvailable -Name Hyper-V)) { throw 'The Hyper-V PowerShell module is missing: enable Hyper-V on this PC first (Run-Prepare.cmd; docs/reference/BUILD-OPTIONS.md, "Run-Prepare.cmd").' }
+if (-not (Get-Module -ListAvailable -Name Hyper-V)) { throw 'The Hyper-V PowerShell module is missing: enable Hyper-V on this PC first (Run-Prepare.cmd; https://jim-wyatt.github.io/w11kit/docs/reference/BUILD-OPTIONS.html#run-preparecmd).' }
 Import-Module Hyper-V
 
 function Log([string]$Text) { Write-Host "[$(Get-Date -Format HH:mm:ss)] $Text" }
-function Invoke-Quiet([scriptblock]$Block) { $o = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; try { & $Block } finally { $ErrorActionPreference = $o } }
 
-# Same search as Build-Iso.ps1's Find-Oscdimg (copied, not imported).
-function Find-Oscdimg {
-    # A copy restored from an ISO's BuildInputs (no ADK install), then the ADK, then PATH; each
-    # only if validly signed by exactly the ADK's pinned signer (config\installers.json 'adk'),
-    # not just any Microsoft-signed program renamed oscdimg.exe.
-    $signer = try { "$(([IO.File]::ReadAllText((Join-Path $KitRoot 'config\installers.json')) | ConvertFrom-Json).adk.signer)" } catch { '' }
-    if (-not $signer) { $signer = 'CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US' }
-    $local = Join-Path $WorkRoot 'tools\Oscdimg\oscdimg.exe'
-    $c = @($local,
-        "${env:ProgramFiles(x86)}\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe",
-        "$env:ProgramFiles\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe",
-        (Get-Command oscdimg.exe -ErrorAction SilentlyContinue).Source) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
-    foreach ($x in $c) {
-        $sig = Get-AuthenticodeSignature -LiteralPath $x
-        if ($sig.Status -eq 'Valid' -and "$($sig.SignerCertificate.Subject)" -ceq $signer) { return $x }
-        Write-Warning "Ignoring ${x}: not validly signed by '$signer' (status $($sig.Status), signer '$($sig.SignerCertificate.Subject)')."
-    }
-    return $null
-}
 
 # --- Grading -------------------------------------------------------------------------
 function Read-JsonFile([string]$Path) {
@@ -155,7 +136,7 @@ if (-not $IsoPath) {
 }
 if (-not $IsoPath -or -not (Test-Path $IsoPath)) { throw "No built ISO found in $WorkRoot. Run the build first, or name the ISO: Run-VmTest.cmd -IsoPath ""<path to the .iso>"" (double quotes around a path with spaces)." }
 $IsoPath = (Resolve-Path $IsoPath).Path
-$oscdimg = Find-Oscdimg
+$oscdimg = Find-KitOscdimg -WorkRoot $WorkRoot -Signer (Get-KitAdkSigner (Join-Path $KitRoot 'config\installers.json'))
 if (-not $oscdimg) { throw 'oscdimg.exe not found (Windows ADK Deployment Tools, or a Microsoft-signed copy in tools\Oscdimg): run the build once, it installs the ADK.' }
 $adk = Split-Path $oscdimg
 if (-not (Test-Path (Join-Path $KitRoot 'config\vm-expected.json'))) { throw "config\vm-expected.json not found under $KitRoot" }
@@ -189,7 +170,7 @@ try {
         Remove-VM -Name $VmName -Force
     }
     # A disk left mounted by an interrupted earlier run
-    if ((Test-Path $vhd) -and (Get-DiskImage -ImagePath $vhd -ErrorAction SilentlyContinue).Attached) { Invoke-Quiet { Dismount-VHD -Path $vhd -ErrorAction SilentlyContinue } }
+    if ((Test-Path $vhd) -and (Get-DiskImage -ImagePath $vhd -ErrorAction SilentlyContinue).Attached) { Invoke-KitQuiet { Dismount-VHD -Path $vhd -ErrorAction SilentlyContinue } }
     if (Test-Path $vhd) { Remove-Item $vhd -Force }
 
     # --- 1. Test ISO ------------------------------------------------------------
@@ -242,9 +223,11 @@ try {
     # layout on the real PC, where the answer file has no disk configuration): EFI system
     # partition, MSR, Windows, then a recovery partition right after Windows (GPT type
     # DE94BBA4-...: Setup puts WinRE there instead of on C:). The answer file can't say
-    # "the rest minus 2.6 GB", so Windows gets a fixed 79000 MB of the VM's 80 GB disk
-    # (81920 MB) and the recovery partition the rest, about 2.6 GB: room for Winre.wim
-    # plus the 250 MB free Microsoft asks for.
+    # "the rest minus 933 MB", so Windows gets a fixed 80669 MB of the VM's 80 GB disk
+    # (81920 MB) and the recovery partition the rest, about 933 MB: the size Setup made on
+    # the reference PC, with less than the 250 MB free Microsoft asks for. The VM then
+    # starts as a real PC does, and first-boot setup's resize (Resize-RecoveryPartition.ps1)
+    # must make the room, or the validator's recovery-partition row WARNs and the test fails.
     #
     # The guard. This answer file wipes disk 0 without asking, so it must never run on a real
     # PC. Its first instruction is a windowsPE RunSynchronous command: Windows Setup runs those
@@ -278,7 +261,7 @@ try {
           <CreatePartitions>
             <CreatePartition wcm:action="add"><Order>1</Order><Type>EFI</Type><Size>300</Size></CreatePartition>
             <CreatePartition wcm:action="add"><Order>2</Order><Type>MSR</Type><Size>16</Size></CreatePartition>
-            <CreatePartition wcm:action="add"><Order>3</Order><Type>Primary</Type><Size>79000</Size></CreatePartition>
+            <CreatePartition wcm:action="add"><Order>3</Order><Type>Primary</Type><Size>80669</Size></CreatePartition>
             <CreatePartition wcm:action="add"><Order>4</Order><Type>Primary</Type><Extend>true</Extend></CreatePartition>
           </CreatePartitions>
           <ModifyPartitions>
@@ -324,7 +307,7 @@ try {
     $bootData = "2#p0,e,b$media\boot\etfsboot.com#pEF,e,b$noPrompt"
     # oscdimg prints progress on stderr: run it with 'Continue' so PS 5.1 does not
     # treat that as an error, and judge it by its exit code only.
-    $rc = Invoke-Quiet { $null = & $oscdimg -m -o -u2 -udfver102 "-bootdata:$bootData" -lW11KIT_VMTEST $media $testIso 2>&1; $LASTEXITCODE }
+    $rc = Invoke-KitQuiet { $null = & $oscdimg -m -o -u2 -udfver102 "-bootdata:$bootData" -lW11KIT_VMTEST $media $testIso 2>&1; $LASTEXITCODE }
     if ($rc -ne 0) { throw "oscdimg failed ($rc)" }
     Remove-Item $media -Recurse -Force
     Log "Test ISO: $testIso (VM only: it wipes disk 0 without asking; on anything but a Hyper-V VM it powers the machine off instead; deleted when the test ends)"
@@ -465,7 +448,7 @@ try {
     # --- 4. Collect -----------------------------------------------------------------------
     if ($outcome -ne 'complete') { Save-VmScreen 'vm-screen-at-end.png' }
     Log 'Shutting the VM down'
-    Invoke-Quiet { Stop-VM -Name $VmName -Force -ErrorAction SilentlyContinue }
+    Invoke-KitQuiet { Stop-VM -Name $VmName -Force -ErrorAction SilentlyContinue }
     $t = 0
     while ((Get-VM -Name $VmName).State -ne 'Off' -and $t -lt 36) { Start-Sleep 5; $t++ }
     if ((Get-VM -Name $VmName).State -ne 'Off') { Stop-VM -Name $VmName -TurnOff -Force }
@@ -479,7 +462,7 @@ try {
         for ($try = 0; $try -lt 10 -and -not $win; $try++) {
             Start-Sleep -Seconds 2
             foreach ($p in Get-Partition -DiskNumber $disk.Number -ErrorAction SilentlyContinue) {
-                if (-not $p.DriveLetter -and $p.Size -gt 20GB) { Invoke-Quiet { $p | Add-PartitionAccessPath -AssignDriveLetter -ErrorAction SilentlyContinue }; $p = Get-Partition -DiskNumber $disk.Number -PartitionNumber $p.PartitionNumber }
+                if (-not $p.DriveLetter -and $p.Size -gt 20GB) { Invoke-KitQuiet { $p | Add-PartitionAccessPath -AssignDriveLetter -ErrorAction SilentlyContinue }; $p = Get-Partition -DiskNumber $disk.Number -PartitionNumber $p.PartitionNumber }
                 if ($p.DriveLetter -and (Test-Path "$($p.DriveLetter):\Windows\System32")) { $win = "$($p.DriveLetter):" }
             }
         }
@@ -502,7 +485,7 @@ try {
         function Copy-Backup([string]$SrcDir, [string]$Files, [string]$Prefix) {
             if (-not (Test-Path $SrcDir)) { return }
             $tmp = Join-Path $results '_copy'
-            Invoke-Quiet { $null = & robocopy.exe $SrcDir $tmp $Files /B /NFL /NDL /NJH /NJS /R:0 /W:0 2>&1 }
+            Invoke-KitQuiet { $null = & robocopy.exe $SrcDir $tmp $Files /B /NFL /NDL /NJH /NJS /R:0 /W:0 2>&1 }
             if (-not (Test-Path $tmp)) { return }
             Get-ChildItem $tmp -File | ForEach-Object { Move-Item $_.FullName (Join-Path $results ($Prefix + $_.Name)) -Force }
             Remove-Item $tmp -Recurse -Force
@@ -577,10 +560,10 @@ catch {
 }
 finally {
     if (-not $KeepVm -and (Get-VM -Name $VmName -ErrorAction SilentlyContinue)) {
-        Invoke-Quiet { Stop-VM -Name $VmName -TurnOff -Force -ErrorAction SilentlyContinue; Remove-VM -Name $VmName -Force -ErrorAction SilentlyContinue }
+        Invoke-KitQuiet { Stop-VM -Name $VmName -TurnOff -Force -ErrorAction SilentlyContinue; Remove-VM -Name $VmName -Force -ErrorAction SilentlyContinue }
         # A passed test's disk (20+ GB) has nothing left to tell; a failed one's is the evidence
         if ($ok -and -not $KeepDisk -and (Test-Path -LiteralPath $vhd)) {
-            Invoke-Quiet { Remove-Item -LiteralPath $vhd -Force -ErrorAction SilentlyContinue }
+            Invoke-KitQuiet { Remove-Item -LiteralPath $vhd -Force -ErrorAction SilentlyContinue }
             Log "VM $VmName and its disk removed (-KeepDisk keeps the disk of a passed test)"
         } else {
             Log "VM $VmName removed (its disk stays at $WorkDir for inspection; the next test replaces it)"
@@ -588,10 +571,10 @@ finally {
     }
     # The test ISO (wipes disk 0 without asking) and the media copy (its answer file holds the
     # passwords): gone, pass or fail. A kept VM gets its DVD drive emptied first.
-    if (Get-VM -Name $VmName -ErrorAction SilentlyContinue) { Invoke-Quiet { Get-VMDvdDrive -VMName $VmName -ErrorAction SilentlyContinue | Set-VMDvdDrive -Path $null -ErrorAction SilentlyContinue } }
-    Invoke-Quiet { Remove-Item -LiteralPath $media -Recurse -Force -ErrorAction SilentlyContinue }
+    if (Get-VM -Name $VmName -ErrorAction SilentlyContinue) { Invoke-KitQuiet { Get-VMDvdDrive -VMName $VmName -ErrorAction SilentlyContinue | Set-VMDvdDrive -Path $null -ErrorAction SilentlyContinue } }
+    Invoke-KitQuiet { Remove-Item -LiteralPath $media -Recurse -Force -ErrorAction SilentlyContinue }
     if (Test-Path -LiteralPath $testIso) {
-        Invoke-Quiet { Remove-Item -LiteralPath $testIso -Force -ErrorAction SilentlyContinue }
+        Invoke-KitQuiet { Remove-Item -LiteralPath $testIso -Force -ErrorAction SilentlyContinue }
         if (Test-Path -LiteralPath $testIso) { Write-Warning "Could not delete $testIso. Delete it by hand and NEVER write it to a USB stick: it erases disk 0 without asking." }
         else { Log 'Test ISO deleted' }
     }

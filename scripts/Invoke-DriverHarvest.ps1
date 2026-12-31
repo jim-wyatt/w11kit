@@ -60,7 +60,8 @@ $KitRoot = $KitRoot.TrimEnd('\')
 if (-not $WorkRoot) { $WorkRoot = Join-Path $KitRoot 'work' }
 $Destination = Join-Path $WorkRoot.TrimEnd('\') 'DriverExport'
 
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+. ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $KitRoot 'scripts\KitCommon.ps1'))))
+$isAdmin = Test-KitAdmin
 if (-not $isAdmin) { throw 'Run elevated (use Run-Harvest.cmd).' }
 
 # Hardware profile: which driver providers to carry (docs\reference\PROFILES.md)
@@ -262,7 +263,7 @@ try {
         Write-Warning "$($broken.Count) device(s) are not working on this PC now (code 28 = no driver installed):"
         $brokenLines | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow }
         Write-Host '  They will not work after the reinstall either. If you need one: install its driver from the PC or' -ForegroundColor Yellow
-        Write-Host '  device maker now, then run Run-Harvest.cmd again. (docs\AFTER-INSTALL.md, "A device without a driver")' -ForegroundColor Yellow
+        Write-Host '  device maker now, then run Run-Harvest.cmd again. (https://jim-wyatt.github.io/w11kit/docs/AFTER-INSTALL.html#a-device-without-a-driver)' -ForegroundColor Yellow
     } else { Write-Host 'Devices: none in an error state (disabled or unplugged devices are not counted).' }
   }
 

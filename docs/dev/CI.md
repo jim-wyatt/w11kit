@@ -36,7 +36,7 @@ then run the VM test on that ISO. What you install is then what was tested.
 - **The source ISO**, in `C:\W11Kit\work\source`. Microsoft blocks scripted ISO downloads, so
   you put it there once by hand.
 - **The drivers**, for any profile but `generic`: a harvest in `C:\W11Kit\work\DriverExport`.
-- **The build tools**: run `C:\W11Kit\Run-Prepare.cmd -Yes` once, then restart the runner's
+- **The build tools**: run `C:\W11Kit\launchers\Run-Prepare.cmd -Yes` once, then restart the runner's
   service so it sees the new `PATH`.
 - **Disk space**: [Disk space](../reference/BUILD-OPTIONS.md#disk-space), plus every ISO you keep.
 - **One job at a time.** A build and a VM test share the work folder.

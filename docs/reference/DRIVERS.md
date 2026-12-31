@@ -17,7 +17,7 @@ The [harvest](../GLOSSARY.md#harvest) runs on the PC you reinstall, while it sti
 current Windows. In a Command Prompt, or by double-click:
 
 ```text
-C:\W11Kit\Run-Harvest.cmd
+C:\W11Kit\launchers\Run-Harvest.cmd
 ```
 
 It changes nothing on the PC: it only reads, and writes its export.
@@ -178,7 +178,7 @@ Replace a harvested driver only with a reason: a fix you need, a security adviso
 on the new install. How:
 
 1. Install the newer driver on the running Windows and check that the device works.
-2. Run `C:\W11Kit\Run-Harvest.cmd` again. The harvest takes the driver now in use.
+2. Run `C:\W11Kit\launchers\Run-Harvest.cmd` again. The harvest takes the driver now in use.
 3. Write the change into the table below (or into your profile's README) and rebuild.
 
 Don't change files in `_Curated` by hand: the build compares the folder with the harvest's hashes

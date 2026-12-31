@@ -57,7 +57,7 @@ BINARY_OK=(site/assets/favicon.svg)
 TOP_HIDDEN_OK=(.github .gitattributes .gitignore)
 MAX_BYTES=1048576
 AUTHOR_NAME='W11Kit contributors'
-TAG='v0.1.4-beta'
+TAG='v0.2.0-beta'
 # The gitleaks release this script is checked with (docs/dev/MAINTAINING.md, "The public export")
 GITLEAKS_PIN='8.30.1'
 

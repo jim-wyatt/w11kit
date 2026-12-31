@@ -10,8 +10,15 @@ setlocal
 rem Started from PowerShell 7, PSModulePath lists its modules first, and Windows PowerShell 5.1
 rem then can't find Get-FileHash and other cmdlets of its own: 5.1 takes its default path instead
 set "PSModulePath="
-set "W11KIT_ROOT=%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create([IO.File]::ReadAllText($env:W11KIT_ROOT + 'scripts\Get-KitDiagnostics.ps1'))) -KitRoot $env:W11KIT_ROOT"
-set RC=%errorlevel%
-pause
-exit /b %RC%
+rem The kit folder is the one above launchers\ (with a trailing backslash)
+for %%I in ("%~dp0..") do set "W11KIT_ROOT=%%~fI"
+if not "%W11KIT_ROOT:~-1%"=="\" set "W11KIT_ROOT=%W11KIT_ROOT%\"
+rem One block: cmd.exe reads it whole before it runs it. A kit update can replace or remove this file
+rem while it runs, and cmd.exe would go on reading at its old place in the new file.
+setlocal EnableDelayedExpansion
+(
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create([IO.File]::ReadAllText($env:W11KIT_ROOT + 'scripts\Get-KitDiagnostics.ps1'))) -KitRoot $env:W11KIT_ROOT"
+    set "rc=!errorlevel!"
+    pause
+    exit /b !rc!
+)

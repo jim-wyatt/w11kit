@@ -96,7 +96,8 @@ kept ([Plan B](GUIDE.md#plan-b-your-way-back)). That erases the disk again, so b
 - **Work as `LocalUser`.** Install programs from there. When an installer needs administrator
   rights, Windows asks: choose **LocalAdmin** and type its password.
 - The **Microsoft Store** and **[winget](GLOSSARY.md#winget)** work as `LocalUser`. Many programs
-  install for your account only and don't ask at all.
+  install for your account only and don't ask at all. Don't run winget in an administrator window:
+  it finds no programs there ([why](TROUBLESHOOTING.md#everyday-use)).
 - **Your graphics card's control app** (from NVIDIA, AMD or Intel) is not in the image; only the
   driver is. Install the app if you want its settings, and turn off its automatic driver
   installs, so that driver updates stay your decision.
@@ -212,8 +213,8 @@ Everything is in that one folder again. Then:
   git -C C:\W11Kit remote set-url origin https://github.com/jim-wyatt/w11kit.git
   ```
 
-- The other build tools come with the next build: `C:\W11Kit\Run-Build.cmd` offers to install
-  them.
+- The other build tools come with the next build: start `C:\W11Kit\Start-W11Kit.cmd` and type `4`
+  (`Run-Build.cmd`). It offers to install them.
 - A kit file you changed and never committed with Git is not in the ISO's copy: take it from
   your backup. (Your settings and your profile travel anyway.)
 

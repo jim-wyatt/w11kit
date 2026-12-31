@@ -22,7 +22,8 @@
 #   1  the export: dev/Export-Public.sh --final into a temporary folder; it must end in EXPORT OK
 #   2  a fresh clone of the public repository, into a temporary folder
 #   3  the commit, on the public next. Its parent is next; if a release landed on main since,
-#      main is a second parent, so next never needs a force-push. No next yet: its parent is main
+#      main is a second parent, so next never needs a force-push. No next yet: its parent is main.
+#      docs/UPDATE-CHECKS.md, the weekly update checks, is only on next: it is carried over
 #   4  asks, then pushes it as a fast-forward of next, and checks that next is that commit
 # Run it again after a stop: when next already holds this export, it says so and does nothing.
 set -euo pipefail
@@ -142,6 +143,17 @@ echo "== 3. The commit"
 # The tree, exactly as exported (-f: also a file the tree's own .gitignore would leave out)
 export GIT_INDEX_FILE=$WORK/index
 git --work-tree="$TREE" add -A -f .
+# The page the public stale-pins workflow writes on next, as it is there
+LOG=docs/UPDATE-CHECKS.md
+[[ ! -e $TREE/$LOG ]] || die "$LOG belongs only on the public next: take it out of the working repository"
+if [[ -n $NEXT ]]; then
+    entry=$(git ls-tree "$NEXT" -- "$LOG")
+    if [[ -n $entry ]]; then
+        read -r mode _ blob _ <<<"$entry"
+        git update-index --add --cacheinfo "$mode,$blob,$LOG"
+        echo "   $LOG is kept as next has it"
+    fi
+fi
 tree=$(git write-tree)
 unset GIT_INDEX_FILE
 if [[ -z $NEXT ]]; then

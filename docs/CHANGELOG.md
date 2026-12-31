@@ -3,7 +3,93 @@
 Notable changes to W11Kit, newest first. What the kit is and how to use it:
 [README.md](../README.md).
 
-## Unreleased
+## 0.2.0-beta: one launcher, a first-run check, Windows 10 as a build PC (2026-12-31)
+
+**Windows build:** unchanged, 26300.10253 (the pins in `config/updates.json`). Tested with a
+build and the Hyper-V VM test (`RESULT: PASS`) for the `legion-t5` and `generic` profiles.
+
+**Breaking**
+
+- **The launchers moved to the `launchers\` folder**, with the same names and options. If you start
+  one from a shortcut or a script, change its path, for example to
+  `C:\W11Kit\launchers\Run-Prepare.cmd`.
+- **When you update from 0.1.4-beta or older, the window closes by itself** right after the update,
+  because the update removes the `Run-Build.cmd` that is running. The update is complete: open the kit
+  folder and start `Start-W11Kit.cmd`. This happens once.
+
+**Building**
+
+- **One file to double-click: `Start-W11Kit.cmd`.** It opens a menu of the kit's steps, in order, and
+  starts the launchers for you. The other launchers are no longer at the top ([why](dev/DECISIONS.md#one-launcher-at-the-top)).
+- **Building on Windows 10 22H2.** A Windows 10 22H2 PC can build: the build loads
+  the DISM of the ADK Deployment Tools, since Windows 10's own is too old for a 26H2 image, and
+  checks that DISM's cmdlets come from it. `Run-Prepare.cmd` accepts Windows 10 22H2 with a
+  warning. An ISO built in a Windows 10 virtual machine passed the VM test; a real Windows 10 PC has
+  not been tried yet ([building on Windows 10](GUIDE.md#building-on-windows-10)).
+- **The kit refuses a PC that can't run Windows 11.** `Run-Prepare.cmd` now reports Windows 11's
+  hardware requirements for this PC (processor, TPM 2.0, Secure Boot, memory, system drive), with
+  what each protects and what to do. `Run-Build.cmd` stops before any download when it would build
+  for this PC and this PC fails one, and `New-Profile.cmd` makes no profile for it. The checks are
+  the ones Microsoft's hardware readiness script makes; the kit bypasses none of them
+  ([why](dev/DECISIONS.md#supported-windows-11-hardware-only),
+  [what to do](TROUBLESHOOTING.md#windows-11s-hardware-requirements)). Building for another PC
+  (`-Profile`) is unchanged.
+- **Run-Prepare.cmd says in four lines whether you can go on.** After its checks it prints `GO`,
+  `CHECK` or `NO` for building here, testing here, reinstalling this PC and the Windows ISO. New
+  checks: a Windows 11 Pro licence, Microsoft's 2023 Secure Boot certificate in the firmware, the
+  downloaded ISO, and a warning below the 150 GB a whole first build needs
+  ([the checks](reference/BUILD-OPTIONS.md#run-preparecmd)).
+- **Run-Build.cmd writes your two files for you.** For a Windows ISO the kit doesn't know, it asks for
+  the SHA-256 on Microsoft's page, compares it and saves the ISO as accepted. Without a settings
+  file, it offers to set the account names, the PC name and the gaming tweaks
+  ([the questions](reference/BUILD-OPTIONS.md#what-run-buildcmd-asks)).
+- **Encrypted passwords can have a recovery key.** An unattended build's passwords file could be opened
+  only on the PC the certificate was made on. `-AccountsRecoveryCert` adds a second certificate, whose
+  private key you keep elsewhere ([how](dev/MAINTAINING.md#a-recovery-certificate)). Its checks and
+  the decryption were tried by hand; no real build has used it yet.
+- **The kit's messages point to the website.** Where the build, the launcher, the validator or
+  first-boot setup names a page of the documentation, it now gives its address on the website,
+  with the section: <https://jim-wyatt.github.io/w11kit/>. The same pages stay in the kit folder
+  under `docs\`. The syntax gate checks each of those links against the page's headings.
+- **The download scripts say who they are.** They send `W11Kit` as their User-Agent instead of posing
+  as a browser.
+- **A kit update can't disturb the launcher that runs it.** When an update replaced a launcher while
+  it was running, Windows could go on in the middle of the new file. The launchers are now read
+  whole before they start. Regression test: `dev/Test-KitUpdate.ps1` replaces and deletes a running
+  launcher.
+
+**In the image**
+
+- **The recovery partition gets room for Windows RE updates.** Setup's default recovery
+  partition leaves less than the 250 MB free Microsoft asks for, and Windows RE updates then fail
+  with `0x80070643`. First-boot setup now enlarges it by 250 MB when needed, following Microsoft's
+  KB5028997 (`payload/Resize-RecoveryPartition.ps1`,
+  [Recovery](reference/CONFIGURATION.md#recovery)), and the validator warns while there is less
+  than 250 MB free. Regression test: the Hyper-V VM test now starts from a recovery partition of
+  Setup's size (about 933 MB), so it fails unless the resize ran.
+
+**Project**
+
+- **One public commit a week for the update check.** The weekly look for newer Windows updates,
+  out-of-band ones included, now leaves a line on the public branch `next`, also when there is nothing
+  new ([MAINTAINING](dev/MAINTAINING.md#monthly-move-the-pins)).
+- **New pages and sections:** [which PCs the kit was tried on](COMPATIBILITY.md), what a reviewer
+  checks in a hardware profile, and [what *reproducible* means here](../.github/SECURITY.md#what-reproducible-means-here).
+- **Where winget works, in the docs.** Run it as the daily account. In an administrator window it
+  finds no programs: Windows doesn't let an account that isn't signed in install winget's catalogue
+  ([what you see](TROUBLESHOOTING.md#everyday-use)). A limitation of Windows, not a kit setting.
+- **Links in the release notes work.** The notes on GitHub were the changelog's text as it is, and its
+  relative links led nowhere there (0.1.3-beta and 0.1.4-beta: read those notes in this file).
+  Regression test: the `ReleaseNotes` tests in `dev/Test-Units.py`.
+- **Shared helpers in one file.** The search for a validly signed `oscdimg`, the elevation
+  test, the SHA-256 helper and the quiet native-tool wrapper were copied in several scripts; they
+  are now in `scripts\KitCommon.ps1`. The ISO's `BuildInputs\` folder carries it next to
+  `Restore-BuildInputs.ps1` and `Install-BuildTools.ps1`, which load it from there. Nothing the
+  scripts do changes.
+- **One profile check.** The syntax gate and the lint workflows now check the hardware profiles
+  with `Test-KitProfile`, the function the build runs, instead of a second copy of its rules in
+  Python. `dev/Test-Profiles.py` is gone; `dev/Test-Profiles.ps1` replaces it and also tests each
+  rule ([Syntax gate](dev/TESTING.md#syntax-gate)).
 
 ## 0.1.4-beta: the documentation as a website (2026-12-14)
 

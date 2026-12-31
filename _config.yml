@@ -79,6 +79,7 @@ exclude:
   - Gemfile
   - Gemfile.lock
   - "*.cmd"
+  - launchers
   - LICENSE
   - NOTICE
   - .github/workflows

@@ -221,7 +221,7 @@ public static class W11KitDmaGuard {
         $x = Get-DmaExposure
         Write-Host "  IOMMU active: $($x.Iommu)   Thunderbolt/USB4 controllers: $(if ($x.External.Count) { $x.External -join ', ' } else { 'none' })"
         if ($x.Ok) {
-            Write-Host '  Accepted: IOMMU on and no external DMA-capable port (docs/reference/CONFIGURATION.md, "BitLocker").'
+            Write-Host '  Accepted: IOMMU on and no external DMA-capable port (https://jim-wyatt.github.io/w11kit/docs/reference/CONFIGURATION.html#bitlocker).'
         } else {
             # The fix first; the override only as an expert option, on its own line
             $msg = if (-not $x.Iommu) { "Kernel DMA Protection is off and the IOMMU is not active." }
@@ -266,8 +266,8 @@ if (-not $ExportOnly) {
     }
     if ($blocked) {
         Write-Host "BitLocker policy does not allow this unlock method: $($blocked -join ', ')." -ForegroundColor Red
-        Write-Host 'Something changed the image''s policy, usually another hardening tool (docs/reference/SECURITY-BASELINE.md, "Other hardening tools"): remove it first.' -ForegroundColor Yellow
-        Write-Host 'Then re-apply the kit''s policies from an administrator PowerShell (docs/reference/SECURITY-BASELINE.md, "Changing a setting later"):' -ForegroundColor Yellow
+        Write-Host 'Something changed the image''s policy, usually another hardening tool (https://jim-wyatt.github.io/w11kit/docs/reference/SECURITY-BASELINE.html#other-hardening-tools): remove it first.' -ForegroundColor Yellow
+        Write-Host 'Then re-apply the kit''s policies from an administrator PowerShell (https://jim-wyatt.github.io/w11kit/docs/reference/SECURITY-BASELINE.html#changing-a-setting-later):' -ForegroundColor Yellow
         Write-Host '  cd C:\ProgramData\W11Kit'
         Write-Host '  $p = (Get-Content -Raw profile.json | ConvertFrom-Json).power.mode'
         Write-Host '  & ([scriptblock]::Create((Get-Content -Raw .\Apply-Policy.ps1))) -PowerMode $p -Settings (Get-Content -Raw settings.json | ConvertFrom-Json) -LogDir .\Logs'

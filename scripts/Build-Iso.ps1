@@ -82,6 +82,10 @@
     Unprotect-CmsMessage -Path <file> as the certificate's owner. For unattended
     (CI) builds. Making the certificate: docs/dev/MAINTAINING.md
     ("Unattended builds and encrypted passwords").
+.PARAMETER AccountsRecoveryCert
+    With -EncryptAccountsTo: a second certificate file. The passwords are encrypted
+    to both, and either private key opens them. Its private key is kept off this PC,
+    for the day this PC is lost or reinstalled.
 .PARAMETER TestBuild
     Unattended test build for the VM test (Run-VmTest.cmd): same accounts and
     generated passwords, but they go to <WorkRoot>\test-accounts.txt (a real
@@ -131,6 +135,7 @@ param(
     [string]$Settings,       # default: <KitRoot>\config\settings.local.json, when it exists
     [string]$ThisPcLocale,   # from Run-Build.cmd (scripts\Invoke-KitLauncher.ps1)
     [string]$EncryptAccountsTo,
+    [string]$AccountsRecoveryCert,
     [string]$ComputerName,   # default: your settings' computerName, then the profile's
     [switch]$Use2011BootManager,
     # Pause Defender's Controlled Folder Access and ASR prevalence rule (Defender preferences, as the
@@ -157,12 +162,58 @@ $UpdatesRoot = Join-Path $WorkRoot 'updates'                # scripts\Get-Update
 # The harvest's archive of the export folder (<work>\DriverExport\_Curated -> <work>\DriverExport.zip)
 $driverZip = "$(Split-Path $DriverRoot -Parent).zip"
 
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+# Shared helpers (Test-KitAdmin, Find-KitOscdimg, ...): scripts\KitCommon.ps1
+. ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $KitRoot 'scripts\KitCommon.ps1'))))
+$isAdmin = Test-KitAdmin
 if (-not $isAdmin -and -not $Preflight) { throw 'Run elevated (use Run-Build.cmd).' }
 
-if ([Environment]::OSVersion.Version.Build -lt 26100) {
-    throw "Build host is Windows build $([Environment]::OSVersion.Version.Build); servicing a 26H2 image needs a 24H2+ host (its DISM). Update Windows on this PC first (Settings > Windows Update), or build on another PC."
+# The DISM that services the image. Windows 11 24H2 (build 26100) and later: Windows' own.
+# Older, from Windows 10 22H2 (build 19045): the ADK's (Deployment Tools\amd64\DISM), as
+# Microsoft supports a Windows 10 host servicing a Windows 11 image "using the Windows 11
+# version of DISM" (learn.microsoft.com/windows-hardware/manufacture/desktop/dism-supported-platforms).
+# Its PowerShell module must be loaded before any DISM cmdlet: once Windows' own
+# Microsoft.Dism.PowerShell.dll is in the process, importing the ADK's module still runs
+# Windows' cmdlets (same assembly identity). Use-AdkDism checks where the cmdlets come from.
+$hostBuild = [Environment]::OSVersion.Version.Build
+$useAdkDism = $hostBuild -lt 26100
+if ($hostBuild -lt 26100 -and $hostBuild -ne 19045) {
+    throw "Build host is Windows build $hostBuild; the kit builds on Windows 11 24H2 (build 26100) or later, or Windows 10 22H2 (build 19045). Update Windows on this PC first (Settings > Windows Update), or build on another PC."
 }
+$dismExe = 'dism.exe'   # the ADK's dism.exe once Use-AdkDism has run
+$dismReady = -not $useAdkDism   # $false: no DISM cmdlet may run yet
+
+# The ADK's DISM folder, when its dism.exe and PowerShell module are there, validly signed by
+# exactly the ADK's pinned signer (config\installers.json 'adk'), and for build 26100 or later.
+function Find-AdkDism {
+    $signer = Get-KitAdkSigner (Join-Path $KitRoot 'config\installers.json')
+    foreach ($pf in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+        if (-not $pf) { continue }
+        $d = Join-Path $pf 'Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\DISM'
+        $files = @('dism.exe', 'Microsoft.Dism.Powershell.dll', 'dism.psd1') | ForEach-Object { Join-Path $d $_ }
+        if (@($files | Where-Object { -not (Test-Path -LiteralPath $_) }).Count) { continue }
+        $bad = @($files[0..1] | Where-Object { $sig = Get-AuthenticodeSignature -LiteralPath $_; -not ($sig.Status -eq 'Valid' -and "$($sig.SignerCertificate.Subject)" -ceq $signer) })
+        if ($bad.Count) { Write-Warning "Ignoring the ADK's DISM in ${d}: not validly signed by '$signer'."; continue }
+        $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($files[0])
+        if ($v.FileBuildPart -lt 26100) { Write-Warning "Ignoring the ADK's DISM in ${d}: version $($v.FileVersion), 10.0.26100 or later needed."; continue }
+        return $d
+    }
+    return $null
+}
+function Use-AdkDism([string]$Dir) {
+    # -Global: Test-OfflineImage.ps1 and the rest of the build see the same cmdlets
+    try { Import-Module (Join-Path $Dir 'dism.psd1') -Force -Global -ErrorAction Stop }
+    catch { throw "The ADK's DISM PowerShell module did not load from ${Dir}: $($_.Exception.Message). Start the build with Run-Build.cmd (it runs PowerShell with -ExecutionPolicy Bypass for this one process)." }
+    $from = "$((Get-Command Mount-WindowsImage -ErrorAction Stop).ImplementingType.Assembly.Location)"
+    if (-not $from.StartsWith($Dir, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "DISM's cmdlets in this PowerShell come from $from, not the ADK ($Dir): Windows' own DISM was loaded first, and it is too old for a 26H2 image. Close this window and start Run-Build.cmd again."
+    }
+    Set-Variable -Name dismExe -Value (Join-Path $Dir 'dism.exe') -Scope 1
+    Set-Variable -Name dismReady -Value $true -Scope 1
+    Write-Host "DISM: the ADK's, $([Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $Dir 'dism.exe')).FileVersion) (this Windows' own is too old for a 26H2 image)"
+}
+# Already installed: load it now, before the first DISM cmdlet. Not yet: nothing can have been
+# mounted with it, so the cleanup below skips DISM, and the build installs and loads it first.
+if ($useAdkDism) { $adkDism = Find-AdkDism; if ($adkDism) { Use-AdkDism $adkDism } }
 # x64 only: the answer file, the ADK tools and the image are all amd64. Win32_Processor
 # reports the real processor (9 = x64, 12 = ARM64) even to an emulated x64 PowerShell.
 $hostArch = try { [int](Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -First 1).Architecture } catch { $(if ($env:PROCESSOR_ARCHITECTURE -eq 'AMD64') { 9 } else { -1 }) }
@@ -176,6 +227,7 @@ function Clear-BuildState([string[]]$Mounts) {
         try { $null = & reg.exe unload $h 2>&1 } finally { $ErrorActionPreference = $old }
     }
     [gc]::Collect()
+    if (-not $dismReady) { return }   # a Windows 10 host before the ADK's DISM is installed: nothing mounted with it
     $mounted = @(Get-WindowsImage -Mounted -ErrorAction SilentlyContinue | ForEach-Object { $_.Path })
     foreach ($m in $Mounts) {
         if ($mounted -contains $m) {
@@ -184,7 +236,7 @@ function Clear-BuildState([string[]]$Mounts) {
         }
     }
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    try { $null = & dism.exe /Cleanup-Mountpoints 2>&1 } finally { $ErrorActionPreference = $old }
+    try { $null = & $dismExe /Cleanup-Mountpoints 2>&1 } finally { $ErrorActionPreference = $old }
 }
 
 # --- The build's folders: writable by administrators only (scripts\KitAcl.ps1) ----
@@ -249,7 +301,7 @@ if ($Preflight) {
     if ($staleAsr.Count) { $staleNotes.Add("Defender ASR exclusions left by an interrupted build: $($staleAsr -join ', '). The next build (or Run-Prepare.cmd) removes them.") }
     if (Test-Path -LiteralPath $vmTestIso) { $staleNotes.Add("A VM-test ISO was left behind: $vmTestIso. It erases disk 0 without asking: never write it to a USB stick. The next build (or Run-Prepare.cmd) deletes it.") }
     $found = New-Object System.Collections.Generic.List[string]
-    $mounted = @(try { Get-WindowsImage -Mounted -ErrorAction Stop | ForEach-Object { $_.Path } } catch { })
+    $mounted = @(if ($dismReady) { try { Get-WindowsImage -Mounted -ErrorAction Stop | ForEach-Object { $_.Path } } catch { } })
     foreach ($lp in $lockPlan) {
         if (-not (Test-Path -LiteralPath $lp.Path)) { continue }
         foreach ($x in @(Test-KitPathLocked $lp.Path -RefuseDirs $mounted -SkipDirs $lp.SkipDirs -MaxReport 3)) { $found.Add($x) }
@@ -261,7 +313,7 @@ if ($Preflight) {
     # stop the lock, and the build recreates the folders anyway. rmdir /s never follows a
     # junction (it removes the link itself).
     Clear-BuildState $mountDirs
-    $mounted = @(Get-WindowsImage -Mounted -ErrorAction SilentlyContinue | ForEach-Object { $_.Path })
+    $mounted = @(if ($dismReady) { Get-WindowsImage -Mounted -ErrorAction SilentlyContinue | ForEach-Object { $_.Path } })
     foreach ($d in $mountDirs) {
         if ((Test-Path -LiteralPath $d) -and $mounted -notcontains $d) {
             $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'   # native stderr under 'Stop' would be terminating
@@ -297,7 +349,7 @@ $above = @(foreach ($lp in $lockPlan) {
     if (@($lockPlan | Where-Object { $_.SkipDirs -contains $lp.Path }).Count) { continue }
     Test-KitPathParents $lp.Path
 }) | Sort-Object -Unique
-foreach ($a in $above) { Write-Warning "$a, so that account could replace the locked build folder in it as a whole. Keep the kit in a folder of its own directly under the drive, such as C:\W11Kit (docs\dev\BUILD-INTERNALS.md, 'Folder lock')." }
+foreach ($a in $above) { Write-Warning "$a, so that account could replace the locked build folder in it as a whole. Keep the kit in a folder of its own directly under the drive, such as C:\W11Kit (https://jim-wyatt.github.io/w11kit/docs/dev/BUILD-INTERNALS.html#folder-lock)." }
 # git as administrator on the kit: only this exact clone is trusted (never a wildcard
 # safe.directory, which would also trust a .git planted anywhere). Locked, the kit is owned
 # by Administrators, which Git for Windows accepts for an elevated administrator anyway.
@@ -553,25 +605,6 @@ function Install-AdkDeploymentTools {
     if (-not $r.Count -or $r[0].State -notin 'OK', 'INSTALLED') { throw "Windows ADK Deployment Tools not installed: $($r[0].Detail) (log in $WorkRoot\logs)" }
 }
 
-function Find-Oscdimg {
-    # A copy restored from an ISO's BuildInputs (no ADK install), then the ADK, then PATH; each
-    # only if validly signed by exactly the ADK's pinned signer (config\installers.json 'adk'),
-    # not just any Microsoft-signed program renamed oscdimg.exe.
-    $signer = try { "$(([IO.File]::ReadAllText((Join-Path $KitRoot 'config\installers.json')) | ConvertFrom-Json).adk.signer)" } catch { '' }
-    if (-not $signer) { $signer = 'CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US' }
-    $local = Join-Path $WorkRoot 'tools\Oscdimg\oscdimg.exe'
-    $c = @($local,
-        "${env:ProgramFiles(x86)}\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe",
-        "$env:ProgramFiles\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg\oscdimg.exe",
-        (Get-Command oscdimg.exe -ErrorAction SilentlyContinue).Source) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
-    foreach ($x in $c) {
-        $sig = Get-AuthenticodeSignature -LiteralPath $x
-        if ($sig.Status -eq 'Valid' -and "$($sig.SignerCertificate.Subject)" -ceq $signer) { return $x }
-        Write-Warning "Ignoring ${x}: not validly signed by '$signer' (status $($sig.Status), signer '$($sig.SignerCertificate.Subject)')."
-    }
-    return $null
-}
-
 # Self-hosting: the build's own inputs go into the ISO so the reinstalled PC can
 # rebuild itself (scripts\Restore-BuildInputs.ps1 puts them back). FAT32 can't
 # hold a file over 4 GB, so each file is split into parts; one pass both copies
@@ -668,7 +701,7 @@ function New-BuildInputs([string]$Dir, [long]$PartSize = 3.5GB) {
         $files.Add([ordered]@{ dest = $it.Dest; size = $len; sha256 = $hash; parts = $parts.ToArray() })
     }
     Remove-Item $bundle -Force
-    Copy-Item (Join-Path $KitRoot 'scripts\Restore-BuildInputs.ps1'), (Join-Path $KitRoot 'scripts\Restore-BuildInputs.cmd'), (Join-Path $KitRoot 'scripts\Install-BuildTools.ps1'), (Join-Path $KitRoot 'config\installers.json') $Dir -Force
+    Copy-Item (Join-Path $KitRoot 'scripts\Restore-BuildInputs.ps1'), (Join-Path $KitRoot 'scripts\Restore-BuildInputs.cmd'), (Join-Path $KitRoot 'scripts\Install-BuildTools.ps1'), (Join-Path $KitRoot 'scripts\KitCommon.ps1'), (Join-Path $KitRoot 'config\installers.json') $Dir -Force
     # .ToArray(): @(<List>) inside an [ordered] literal throws "Argument types do not match" in PS 5.1
     # layout 2: every dest lies in work\ under the restored kit folder
     [ordered]@{ built = (Get-Date).ToString('s'); kitRevision = $kitRevision; layout = 2; localFiles = $localRel.ToArray(); files = $files.ToArray() } |
@@ -680,17 +713,9 @@ function New-BuildInputs([string]$Dir, [long]$PartSize = 3.5GB) {
 
 # --- Pre-flight (before any prompt) ------------------------------------------
 if (-not $SourceIso) {
-    # <work>\source first (where Restore-BuildInputs puts the ISO an install stick carries),
-    # then every profile's Downloads folder, Public included: elevation may run as a
-    # different (admin) account than the one that downloaded the ISO. The newest file
-    # wins; of two equally new ones, the first found (work\source).
-    $isoDirs = @(Join-Path $WorkRoot 'source') + @(Get-ChildItem "$env:SystemDrive\Users" -Directory -Force -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'Downloads' })
-    $newestIso = $null
-    foreach ($d in $isoDirs) {
-        foreach ($f in @(Get-ChildItem -LiteralPath $d -File -Filter '*.iso' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(Windows11|Win11).*\.iso$' })) {
-            if (-not $newestIso -or $f.LastWriteTime -gt $newestIso.LastWriteTime) { $newestIso = $f }
-        }
-    }
+    # <work>\source, then every user's Downloads folder; the newest file wins (scripts\KitFirstRun.ps1)
+    . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $KitRoot 'scripts\KitFirstRun.ps1'))))
+    $newestIso = Find-KitSourceIso $WorkRoot
     if ($newestIso) { $SourceIso = $newestIso.FullName }
 }
 $problems = New-Object System.Collections.Generic.List[string]
@@ -717,11 +742,14 @@ if ($SourceIso -and (Test-Path $SourceIso)) {
     }
 }
 if ($EncryptAccountsTo) {
-    # Protect-CmsMessage needs a Document Encryption certificate (EKU 1.3.6.1.4.1.311.80.1)
-    $encCert = try { New-Object Security.Cryptography.X509Certificates.X509Certificate2 (Resolve-Path -LiteralPath $EncryptAccountsTo).Path } catch { $null }
-    $encOk = $encCert -and @($encCert.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.37' } | ForEach-Object { $_.EnhancedKeyUsages } | Where-Object Value -eq '1.3.6.1.4.1.311.80.1').Count -gt 0
-    Check 'Certificate for encrypted passwords' ([bool]$encOk) $(if ($encCert) { "$($encCert.Subject), expires $($encCert.NotAfter.ToString('yyyy-MM-dd'))$(if (-not $encOk) { ': not a Document Encryption certificate' })" } else { "$EncryptAccountsTo not readable" })
-}
+    $encCert = Test-KitCmsCertificate $EncryptAccountsTo
+    Check 'Certificate for encrypted passwords' $encCert.Ok $encCert.Detail
+    if ($AccountsRecoveryCert) {
+        $recCert = Test-KitCmsCertificate $AccountsRecoveryCert
+        $recSame = $recCert.Ok -and $recCert.Thumbprint -eq $encCert.Thumbprint
+        Check 'Recovery certificate for encrypted passwords' ($recCert.Ok -and -not $recSame) "$($recCert.Detail)$(if ($recSame) { ': the same certificate as -EncryptAccountsTo, so it recovers nothing' })"
+    }
+} elseif ($AccountsRecoveryCert) { Check 'Recovery certificate for encrypted passwords' $false '-AccountsRecoveryCert needs -EncryptAccountsTo too' }
 # Only ISOs whose SHA-256 is accepted: the kit's list (config\source-iso.json) and your own
 # (config\source-iso.local.json, untracked: an ISO in another language or a newer release
 # is accepted there, without editing a file git tracks).
@@ -850,7 +878,8 @@ if ($blIds.Count -and $blList.Count -eq $blIds.Count) {
 foreach ($f in 'config\autounattend.xml', 'config\settings.defaults.json', 'scripts\Set-KitRegistry.ps1', 'config\removal-manifest.json', 'config\image.json', 'config\LayoutModification.json',
                'config\wslconfig', 'config\baseline-overrides.txt', 'config\baseline-overrides.inf', 'config\baseline-overrides-audit.csv', 'payload\PostInstall.ps1',
                'payload\Test-InstalledPc.ps1', 'payload\Enable-BitLockerLocal.ps1', 'payload\Enable-BitLocker.cmd', 'payload\Validate-Pc.cmd',
-               'payload\Merge-AuditPolicy.ps1', 'payload\New-AdminBrowserPolicy.ps1', 'payload\Apply-Policy.ps1', 'payload\Invoke-ScheduledValidation.ps1') {
+               'payload\Merge-AuditPolicy.ps1', 'payload\New-AdminBrowserPolicy.ps1', 'payload\Apply-Policy.ps1', 'payload\Invoke-ScheduledValidation.ps1',
+               'payload\Resize-RecoveryPartition.ps1') {
     Check $f (Test-Path (Join-Path $KitRoot $f)) ''
 }
 try { $null = [xml](Get-Content -Raw (Join-Path $KitRoot 'config\autounattend.xml')); $tplOk = $true } catch { $tplOk = $false }
@@ -893,7 +922,7 @@ if (-not $Use2011BootManager) {
     try {
         $sbDbText = [Text.Encoding]::ASCII.GetString((Get-SecureBootUEFI -Name db -ErrorAction Stop).Bytes)
         if ($sbDbText -match 'Windows UEFI CA 2023') { Check 'This PC''s firmware trusts the stick''s boot manager (Windows UEFI CA 2023)' $true "in the Secure Boot database$otherPc" }
-        else { Write-Host "  [NOTE] This PC's firmware does not trust the 2023 certificate the stick's boot manager is signed with: with Secure Boot on, the stick will not start here (Secure Boot violation). Before reinstalling: update the BIOS from the PC maker's site, or let Windows add the certificate (docs\TROUBLESHOOTING.md, 'Secure Boot violation'), then run the pre-flight again. -Use2011BootManager builds media this firmware starts today; Microsoft's 2011 certificate behind it is valid only until 2026-10-19.$otherPc" -ForegroundColor Yellow }
+        else { Write-Host "  [NOTE] This PC's firmware does not trust the 2023 certificate the stick's boot manager is signed with: with Secure Boot on, the stick will not start here (Secure Boot violation). Before reinstalling: update the BIOS from the PC maker's site, or let Windows add the certificate (https://jim-wyatt.github.io/w11kit/docs/TROUBLESHOOTING.html#installing), then run the pre-flight again. -Use2011BootManager builds media this firmware starts today; Microsoft's 2011 certificate behind it is valid only until 2026-10-19.$otherPc" -ForegroundColor Yellow }
     } catch { Write-Host "  [NOTE] Could not read this PC's Secure Boot database ($($_.Exception.Message)): whether its firmware starts a stick signed with Windows UEFI CA 2023 is not known. A PC without UEFI Secure Boot (or with it off) starts the stick either way.$otherPc" -ForegroundColor Yellow }
 } else { Write-Host '  [NOTE] -Use2011BootManager: the media is signed with Microsoft''s 2011 certificate, which is valid only until 2026-10-19: Microsoft signs no new boot managers with it after that, and a PC that has revoked it will not start this stick.' -ForegroundColor Yellow }
 # Free space for the build itself, on top of its inputs already on the PC (source ISO,
@@ -903,10 +932,14 @@ if (-not $Use2011BootManager) {
 $needGb = if ($withInputs) { 80 } else { 40 }
 $freeGb = [math]::Round((Get-PSDrive ($WorkRoot.Substring(0, 1))).Free / 1GB)
 Check 'Free space' ($freeGb -ge $needGb) "$freeGb GB on $($WorkRoot.Substring(0,2)) (need $needGb$(if ($withInputs) { ' with the build inputs; 40 for a -TestBuild or with -NoBuildInputs' }))"
-$oscdimg = Find-Oscdimg
+$oscdimg = Find-KitOscdimg -WorkRoot $WorkRoot -Signer (Get-KitAdkSigner (Join-Path $KitRoot 'config\installers.json'))
 $adkLocal = Join-Path $WorkRoot 'tools\adksetup.exe'
 if ($oscdimg) { Check 'ISO tool (oscdimg)' $true $oscdimg }
 else { Write-Host "  [NOTE] ISO tool (oscdimg) not installed yet: the build installs Windows ADK Deployment Tools first$(if (Test-Path $adkLocal) { ' from ' + $adkLocal } else { ' (download from Microsoft)' })." -ForegroundColor Yellow }
+if ($useAdkDism) {
+    if ($dismReady) { Check "DISM for a 26H2 image (Windows build ${hostBuild}: the ADK's)" $true $dismExe }
+    else { Write-Host "  [NOTE] DISM for a 26H2 image: this Windows (build $hostBuild) needs the ADK's, not installed yet: the build installs Windows ADK Deployment Tools first." -ForegroundColor Yellow }
+}
 # The build tools (Git, Python, ADK) are installed on demand (Run-Prepare.cmd), never in the image
 $buildTools = @{}
 foreach ($t in @(Invoke-KitScript 'scripts\Install-BuildTools.ps1' @{ KitRoot = $KitRoot; WorkRoot = $WorkRoot; Tools = @('git', 'python', 'adk'); Check = $true; PassThru = $true })) { $buildTools[$t.Tool] = $t }
@@ -959,11 +992,18 @@ foreach ($bl in $blList) {
     if ($blWhy) { throw "The security baseline data in $($bl.Dir) is not right after the import: $blWhy. Nothing was built." }
 }
 
-if (-not $oscdimg) {
+if (-not $oscdimg -or -not $dismReady) {
+    # A copy of oscdimg restored from an ISO's build inputs is not enough for a Windows 10 host:
+    # it needs the ADK's DISM too.
     Install-AdkDeploymentTools
-    $oscdimg = Find-Oscdimg
+    $oscdimg = Find-KitOscdimg -WorkRoot $WorkRoot -Signer (Get-KitAdkSigner (Join-Path $KitRoot 'config\installers.json'))
     if (-not $oscdimg) { throw 'oscdimg.exe still not found after installing the ADK Deployment Tools.' }
     Write-Host "ISO tool installed: $oscdimg"
+    if (-not $dismReady) {
+        $adkDism = Find-AdkDism
+        if (-not $adkDism) { throw "The ADK's DISM is still not found after installing the ADK Deployment Tools (log in $WorkRoot\logs)." }
+        Use-AdkDism $adkDism
+    }
 }
 
 function ConvertTo-UnattendPassword([string]$Name, [string]$pa) {
@@ -1054,8 +1094,8 @@ $lines = @("$($hw.displayName) image accounts (profile $($hw.id)), build $stamp,
   'Copy them off this PC (a password manager you can open on another device, or paper) before installing the ISO on it (reinstalling wipes C:), then delete this file.',
   '', "$AdminName  $adminPw", "$UserName  $userPw")
 try {
-    # CMS (PKCS#7) to the owner's certificate: only its private key decrypts it
-    $text = if ($EncryptAccountsTo) { Protect-CmsMessage -Content ($lines -join "`r`n") -To $EncryptAccountsTo } else { $lines -join "`r`n" }
+    # CMS (PKCS#7) to the owner's certificate, and to the recovery one: either private key opens it
+    $text = if ($EncryptAccountsTo) { Protect-CmsMessage -Content ($lines -join "`r`n") -To @(@($EncryptAccountsTo, $AccountsRecoveryCert) | Where-Object { $_ }) } else { $lines -join "`r`n" }
     New-AccountsFile $accountsFile ((@($text) -join "`r`n").TrimEnd() + "`r`n")
 } catch {
     if ($accountsPrev) { Rename-Item -LiteralPath $accountsPrev (Split-Path $accountsFile -Leaf) -ErrorAction SilentlyContinue }
@@ -1387,7 +1427,7 @@ try {
     # The effective settings PostInstall, Set-KitRegistry and the validator follow
     # (C:\ProgramData\W11Kit\settings.json): the files' values and the kit's defaults
     # for fields they leave out.
-    $stagedSettings = [ordered]@{ description = "Effective settings of this image (built $($manifest.built) from $settingsFiles$(if (@($ks.Sources.Values | Where-Object { $_ -eq 'this PC' }).Count) { ' and the build PC''s own values' })). docs/reference/CONFIGURATION.md explains every field." }
+    $stagedSettings = [ordered]@{ description = "Effective settings of this image (built $($manifest.built) from $settingsFiles$(if (@($ks.Sources.Values | Where-Object { $_ -eq 'this PC' }).Count) { ' and the build PC''s own values' })). https://jim-wyatt.github.io/w11kit/docs/reference/CONFIGURATION.html explains every field." }
     foreach ($k in $kitSettings.Keys) { $stagedSettings[$k] = $kitSettings[$k] }
     [IO.File]::WriteAllText((Join-Path $payload 'settings.json'), ($stagedSettings | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false))
     # Choices PostInstall needs at first logon (no secrets)
@@ -1726,7 +1766,7 @@ try {
         'Installing from it ERASES the disk you choose in Windows Setup, completely.',
         "Its two one-time passwords are in $(Split-Path $accountsFile -Leaf) on the build PC, in the build's work folder;",
         'the last line of that file names this ISO. A passwords file that names another ISO does not fit this stick.',
-        'Windows gets a security update every month: media more than a few weeks old is better rebuilt (docs\MONTHLY.md).')
+        'Windows gets a security update every month: media more than a few weeks old is better rebuilt (https://jim-wyatt.github.io/w11kit/docs/MONTHLY.html).')
     [IO.File]::WriteAllText("$media\W11KIT-THIS-STICK.txt", ($stickLines -join "`r`n") + "`r`n", (New-Object Text.UTF8Encoding $false))
     Step "Building $OutputIso"
     $bootData = "2#p0,e,b$media\boot\etfsboot.com#pEF,e,b$efisys"
@@ -1749,7 +1789,7 @@ try {
     Write-Host "Built-in accounts (disabled): Administrator is renamed $builtinAdmin, Guest is renamed $builtinGuest$(if ($builtinGenerated.Count) { ' (drawn for this build; also in build-options.json on the installed PC)' })"
     # Never print the passwords: this console is transcribed into logs\build-*.txt.
     if ($accountsFile) {
-        Write-Host "Accounts: $AdminName / $UserName, one-time passwords in $accountsFile (admins only$(if ($EncryptAccountsTo) { ', encrypted to your certificate' }); its last line names this ISO). Put them in a password manager you can open on another device (or on paper) BEFORE reinstalling this PC: the reinstall wipes C:, then delete the file" -ForegroundColor Yellow
+        Write-Host "Accounts: $AdminName / $UserName, one-time passwords in $accountsFile (admins only$(if ($EncryptAccountsTo) { ", encrypted to your certificate$(if ($AccountsRecoveryCert) { ' and the recovery one' })" }); its last line names this ISO). Put them in a password manager you can open on another device (or on paper) BEFORE reinstalling this PC: the reinstall wipes C:, then delete the file" -ForegroundColor Yellow
         if (-not $EncryptAccountsTo) { Write-Host "  To open it: Start > type Notepad > right-click Notepad > Run as administrator > File > Open > $accountsFile" -ForegroundColor Yellow }
     }
     Remove-Item $media, $scratch -Recurse -Force -ErrorAction SilentlyContinue

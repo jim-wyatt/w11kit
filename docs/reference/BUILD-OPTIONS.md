@@ -37,7 +37,7 @@ accounts can read it. That is the [folder lock](../GLOSSARY.md#folder-lock)
 folders are locked.
 
 **Another place.** Every launcher takes `-WorkRoot <folder>`, for example
-`C:\W11Kit\Run-Build.cmd -WorkRoot D:\W11Work`. Give `Run-Prepare.cmd`, `Run-Harvest.cmd` and
+`C:\W11Kit\launchers\Run-Build.cmd -WorkRoot D:\W11Work`. Give `Run-Prepare.cmd`, `Run-Harvest.cmd` and
 `Run-VmTest.cmd` the same one. A kit in another folder than `C:\W11Kit` has its `work\` there.
 
 **Cleaning up.** What you can delete piece by piece is in
@@ -61,30 +61,37 @@ Checks that this PC can build, then offers to install what is missing. Safe to r
 In a Command Prompt:
 
 ```text
-C:\W11Kit\Run-Prepare.cmd                 check, then ask before installing what is missing
-C:\W11Kit\Run-Prepare.cmd -Yes            install what is missing without asking
-C:\W11Kit\Run-Prepare.cmd -Check          report only, change nothing
-C:\W11Kit\Run-Prepare.cmd -SkipHyperV     don't offer Hyper-V (you will not run the VM test)
+C:\W11Kit\launchers\Run-Prepare.cmd                 check, then ask before installing what is missing
+C:\W11Kit\launchers\Run-Prepare.cmd -Yes            install what is missing without asking
+C:\W11Kit\launchers\Run-Prepare.cmd -Check          report only, change nothing
+C:\W11Kit\launchers\Run-Prepare.cmd -SkipHyperV     don't offer Hyper-V (you will not run the VM test)
 ```
 
 | Check | Result when it isn't met |
 |---|---|
 | Windows 11 Pro, Enterprise or Education | `BLOCK`. Home can't run the Hyper-V VM test and isn't supported as a build PC |
-| Windows build 26100 (24H2) or later | `BLOCK`. An older Windows can't service a 26H2 image |
+| Windows 11 build 26100 (24H2) or later, or Windows 10 22H2 (build 19045) | `BLOCK` for another Windows: it can't service a 26H2 image. Windows 10 22H2 is a `WARN`: the build uses the ADK's DISM ([building on Windows 10](../GUIDE.md#building-on-windows-10)) |
 | A 64-bit Intel or AMD processor (x64) | `BLOCK`. The kit builds on an x64 PC and makes x64 images only; an ARM64 PC or ISO is refused |
 | Not managed by an employer or school (no domain, no Microsoft Entra join, no device management enrolment) | `WARN`. The kit sets local policy, folder permissions and Defender exclusions and installs tools, which can fight the management: build on a PC of your own |
 | Virtualization on in the BIOS | `WARN`, with the setting to change (AMD: SVM Mode; Intel: VT-x). The build works without it; the VM test doesn't |
 | Hyper-V | Offered with the build tools. Restart Windows when it says so |
 | Defender Controlled Folder Access not turned on by a policy | `BLOCK`, with where to change it. It blocks DISM, the Windows tool that changes the image, and a build can't pause a policy. On without a policy (as in the kit's image): `OK`, and `Run-Build.cmd` asks before it pauses it ([The build PC](CONFIGURATION.md#the-build-pc)) |
 | Defender ASR rule *Block executable files unless they meet a prevalence, age or trusted list criterion* not set to Block by a policy | `BLOCK`. The rule blocks even reading the tools the build runs. In Block without a policy: `OK`, as the row above. In Warn mode: `WARN` |
-| 80 GB free on the system drive and on the work folder's drive | `BLOCK`. See [Disk space](#disk-space) |
+| 80 GB free on the system drive and on the work folder's drive | `BLOCK`. Under 150 GB on the work folder's drive: `WARN`, enough to build but maybe not for the VM test too. See [Disk space](#disk-space) |
 | The kit on a local path | `WARN` for a network or `\\wsl.localhost\...` path. Copy the kit to `C:\W11Kit` |
+| For the PC you reinstall: a Windows 11 Pro licence (this Windows is Pro and activated, or a Pro key is in the firmware) | `WARN`. An organisation's volume licence doesn't carry over to an install of your own |
+| For the PC you reinstall: Microsoft's 2023 Secure Boot certificate in the firmware | `WARN`. The firmware would refuse the stick ([Secure Boot 2023 certificates](SECURITY-BASELINE.md#secure-boot-2023-certificates)) |
+| The Windows 11 ISO is downloaded | `INFO` when it isn't yet, `WARN` when its file name is not one the kit knows |
 | The build tools | `WARN`, then `Install them now? [Y/n]`. An install that fails is a `FAIL`, with its log in `C:\W11Kit\work\logs` |
 
 `Run-Prepare.cmd` never changes Defender's protection settings (Controlled Folder Access, the ASR
 rules). It does clean up two leftovers of an interrupted run, as every build does at
 its start: a copy of the VM test's ISO that was left behind, and Defender exclusions a stopped
 build left for its own work folders. `-Check` only reports them.
+
+After the checks comes a short table: may you build here, test here and reinstall this PC, and is the
+Windows ISO there? `GO`, `CHECK` (read the lines it names) or `NO`
+([an example](../GUIDE.md#step-3-prepare-the-pc)). `-Check` prints it too, and changes nothing.
 
 It ends with `READY: this PC can build the ISO.`,
 `READY after a restart: restart Windows to finish enabling Hyper-V.` or
@@ -128,8 +135,8 @@ to install them again. Moving a pin to a newer version is a maintainer task:
 | Windows updates | `C:\W11Kit\work\updates\lcu`, `dotnet`, `safeos`, `setup` | `Run-Build.cmd` offers the download. By hand: `py C:\W11Kit\scripts\Get-Updates.py` |
 | Microsoft's security baselines (two zip files) | `C:\W11Kit\work\baselines` | `Run-Build.cmd` offers the download with the updates. By hand: `py C:\W11Kit\scripts\Get-Baselines.py` ([how they are used](SECURITY-BASELINE.md#how-the-baselines-are-applied)) |
 | Build-tool installers (Git, Python) | `C:\W11Kit\work\installers` | Only for a build that carries its [build inputs](#build-inputs-in-the-iso). `Run-Build.cmd` offers the download; by hand: `py C:\W11Kit\scripts\Get-Installers.py` |
-| Hardware profile | `C:\W11Kit\profiles\<id>\profile.json` | `Run-Build.cmd` offers to make it. By hand: `C:\W11Kit\New-Profile.cmd` ([PROFILES](PROFILES.md)) |
-| Curated drivers | `C:\W11Kit\work\DriverExport\_Curated` | `Run-Build.cmd` offers the harvest. By hand: `C:\W11Kit\Run-Harvest.cmd` ([DRIVERS](DRIVERS.md#harvest)) |
+| Hardware profile | `C:\W11Kit\profiles\<id>\profile.json` | `Run-Build.cmd` offers to make it. By hand: `C:\W11Kit\launchers\New-Profile.cmd` ([PROFILES](PROFILES.md)) |
+| Curated drivers | `C:\W11Kit\work\DriverExport\_Curated` | `Run-Build.cmd` offers the harvest. By hand: `C:\W11Kit\launchers\Run-Harvest.cmd` ([DRIVERS](DRIVERS.md#harvest)) |
 | Your settings | `C:\W11Kit\config\settings.local.json` (optional) | You write it ([CONFIGURATION](CONFIGURATION.md#your-settings)) |
 
 How each input is checked:
@@ -161,18 +168,22 @@ therefore carries its inputs in the ISO ([below](#build-inputs-in-the-iso)).
 
 ## The launchers
 
-Double-click a launcher, or run it from a Command Prompt to pass options. Each one asks for
-administrator rights with a [UAC prompt](../GLOSSARY.md#uac-and-the-uac-prompt), which closes
-itself after about 2 minutes: be at the PC.
+**`C:\W11Kit\Start-W11Kit.cmd`** is the one file to double-click: a menu that starts the launchers in
+the table's order. It needs no administrator rights and changes nothing itself. The launchers are
+in `C:\W11Kit\launchers`. Run one from a Command Prompt to pass options; a double-click works too.
+Each one except `Collect-Diagnostics.cmd` asks for administrator rights with a
+[UAC prompt](../GLOSSARY.md#uac-and-the-uac-prompt), which closes itself after about 2 minutes: be
+at the PC. The kit's messages name a launcher without its folder (`run Run-Harvest.cmd`); the menu
+shows the same names.
 
 | Launcher | What it does | Elevates |
 |---|---|---|
-| `C:\W11Kit\Run-Prepare.cmd` | Checks the build PC and offers the build tools and Hyper-V ([above](#run-preparecmd)) | Yes |
-| `C:\W11Kit\New-Profile.cmd` | Writes a hardware profile for this PC ([PROFILES](PROFILES.md#making-a-profile-for-your-pc)) | Yes |
-| `C:\W11Kit\Run-Harvest.cmd` | Collects this PC's drivers ([DRIVERS](DRIVERS.md#harvest)) | Yes |
-| `C:\W11Kit\Run-Build.cmd` | Builds the ISO ([options](#build-options), [questions](#what-run-buildcmd-asks)) | Yes |
-| `C:\W11Kit\Run-VmTest.cmd` | Installs the ISO in a Hyper-V virtual machine and grades the result ([options](#vm-test-options)) | Yes |
-| `C:\W11Kit\Collect-Diagnostics.cmd` | Collects what a bug report needs into one zip on your Desktop, with the computer name, account names, serial numbers, MAC, e-mail and IP addresses and SIDs replaced, and in your settings file the expected apps and the local DNS zones. It never reads the passwords files. Look inside the zip before you attach it | No |
+| `C:\W11Kit\launchers\Run-Prepare.cmd` | Checks the build PC and offers the build tools and Hyper-V ([above](#run-preparecmd)) | Yes |
+| `C:\W11Kit\launchers\New-Profile.cmd` | Writes a hardware profile for this PC ([PROFILES](PROFILES.md#making-a-profile-for-your-pc)) | Yes |
+| `C:\W11Kit\launchers\Run-Harvest.cmd` | Collects this PC's drivers ([DRIVERS](DRIVERS.md#harvest)) | Yes |
+| `C:\W11Kit\launchers\Run-Build.cmd` | Builds the ISO ([options](#build-options), [questions](#what-run-buildcmd-asks)) | Yes |
+| `C:\W11Kit\launchers\Run-VmTest.cmd` | Installs the ISO in a Hyper-V virtual machine and grades the result ([options](#vm-test-options)) | Yes |
+| `C:\W11Kit\launchers\Collect-Diagnostics.cmd` | Collects what a bug report needs into one zip on your Desktop, with the computer name, account names, serial numbers, MAC, e-mail and IP addresses and SIDs replaced, and in your settings file the expected apps and the local DNS zones. It never reads the passwords files. Look inside the zip before you attach it | No |
 | `BuildInputs\Restore-BuildInputs.cmd` (on the stick) | Puts the kit and its inputs back on the installed PC ([below](#build-inputs-in-the-iso)) | Yes |
 | `C:\ProgramData\W11Kit\Validate-Pc.cmd` (the *Validate PC* shortcut) | Checks the installed PC and writes the report | Yes |
 | `C:\ProgramData\W11Kit\Enable-BitLocker.cmd` (the *Enable BitLocker (local key)* shortcut) | Turns on BitLocker with a recovery key you keep ([CONFIGURATION](CONFIGURATION.md#bitlocker)) | Yes |
@@ -185,9 +196,9 @@ work even where a policy blocks PowerShell script files.
 In a Command Prompt:
 
 ```text
-C:\W11Kit\Run-Build.cmd -Preflight              check everything, change nothing
-C:\W11Kit\Run-Build.cmd                         the real build
-C:\W11Kit\Run-Build.cmd -TestBuild              a test build, for the VM test only
+C:\W11Kit\launchers\Run-Build.cmd -Preflight              check everything, change nothing
+C:\W11Kit\launchers\Run-Build.cmd                         the real build
+C:\W11Kit\launchers\Run-Build.cmd -TestBuild              a test build, for the VM test only
 ```
 
 | Option | Default | Meaning |
@@ -201,6 +212,7 @@ C:\W11Kit\Run-Build.cmd -TestBuild              a test build, for the VM test on
 | `-WorkRoot <folder>` | `C:\W11Kit\work` | The work folder. Its drive needs the free space |
 | `-NoBuildInputs` | Carried in a real build | Leave the [build inputs](#build-inputs-in-the-iso) out. The ISO is then about 10 GB instead of 28 GB, and the installed PC can't rebuild without downloads |
 | `-EncryptAccountsTo <file.cer>` | Off | Write the one-time passwords encrypted to your certificate, with no plain-text copy. For builds nobody watches ([Unattended builds](../dev/MAINTAINING.md#unattended-builds-and-encrypted-passwords)) |
+| `-AccountsRecoveryCert <file.cer>` | Off | With `-EncryptAccountsTo`: encrypt the passwords to this second certificate too. Its private key is kept off the build PC, for the day that PC is lost ([A recovery certificate](../dev/MAINTAINING.md#a-recovery-certificate)) |
 | `-PauseDefenderProtection` | Off | Pause Defender's Controlled Folder Access and ASR prevalence rule while the build runs, and restore them at the end. Needed on a PC installed from the kit; `Run-Build.cmd` asks and passes it ([The build PC](CONFIGURATION.md#the-build-pc)) |
 | `-Use2011BootManager` | Off | For a PC whose firmware doesn't trust Microsoft's 2023 certificate yet ([Secure Boot 2023 certificates](SECURITY-BASELINE.md#secure-boot-2023-certificates)) |
 
@@ -211,7 +223,7 @@ choices are not switches: they are your settings.
 
 ## What Run-Build.cmd asks
 
-`Run-Build.cmd` asks up to nine questions before and after the build, each only when it applies
+`Run-Build.cmd` asks up to eleven questions before and after the build, each only when it applies
 and at most once, in this order. The build itself (`scripts\Build-Iso.ps1`) asks nothing. With
 `-Preflight` nothing is asked at all, apart from the UAC prompt.
 
@@ -221,11 +233,13 @@ and at most once, in this order. The build itself (`scripts\Build-Iso.ps1`) asks
 | 2 | `Update the kit to its newest signed release first? [y/N]` | The kit is a Git clone and Git is installed | The kit stays as it is (the default: press Enter). With `y`: the newest release, only if it is signed by a key in the kit's own `config\release-signers` and contains the kit's current version ([verifying a release](../../.github/SECURITY.md#verifying-a-release)); then `Run-Build.cmd` stops, to be started again on the new release |
 | 3 | `Build with these old updates anyway? [y/N]` | The list in `config\updates.json` is older than 70 days | `Stopped: nothing was built.` (the default), so you can update the kit |
 | 4 | `Install them now? [Y/n]` | Git, Python or the ADK tools are missing | The build starts; preflight says what it still needs |
-| 5 | `Download this month's Windows updates (~5 GB), Microsoft's security baselines (~2 MB) and the Git and Python installers (~100 MB) now? [Y/n]` | A pinned file isn't in the work folder. The question names only what is missing | The build starts; preflight says what is missing |
-| 6 | `No hardware profile for this PC yet. Make one now from this PC? [Y/n]` | No `-Profile` was given and no profile fits this PC, so the build would use `generic`. Not asked on a virtual machine | The build uses `generic` |
-| 7 | `Collect this PC's drivers now? (Only if this is the PC you will reinstall.) [Y/n]` | `C:\W11Kit\work\DriverExport\_Curated` holds no driver. Not asked for a profile of another PC model | Preflight stops at `Curated drivers`: the build needs the drivers |
-| 8 | `Pause the protection for this build? [y/N]` | Defender's Controlled Folder Access or its ASR prevalence rule is on, as on a PC installed from the kit ([The build PC](CONFIGURATION.md#the-build-pc)) | `Stopped: nothing was built, and the protection stays on.` (the default) |
-| 9 | `Test this ISO in a virtual machine now (about 30 minutes)? [Y/n]` | The build succeeded and Hyper-V is enabled | Run `C:\W11Kit\Run-VmTest.cmd` later |
+| 5 | `The SHA-256 on Microsoft's page (Enter: do not accept this ISO)` | The Windows ISO is one the kit doesn't know: neither its name nor its SHA-256 is in `config\source-iso.json` or your own `config\source-iso.local.json` | Preflight stops at `Source ISO is an accepted, official release`. If what you paste is the same as the file's SHA-256, the ISO is added to `config\source-iso.local.json` ([guide](../GUIDE.md#if-the-kit-doesnt-know-your-iso)) |
+| 6 | `Download this month's Windows updates (~5 GB), Microsoft's security baselines (~2 MB) and the Git and Python installers (~100 MB) now? [Y/n]` | A pinned file isn't in the work folder. The question names only what is missing | The build starts; preflight says what is missing |
+| 7 | `No hardware profile for this PC yet. Make one now from this PC? [Y/n]` | No `-Profile` was given and no profile fits this PC, so the build would use `generic`. Not asked on a virtual machine | The build uses `generic` |
+| 8 | `Collect this PC's drivers now? (Only if this is the PC you will reinstall.) [Y/n]` | `C:\W11Kit\work\DriverExport\_Curated` holds no driver. Not asked for a profile of another PC model | Preflight stops at `Curated drivers`: the build needs the drivers |
+| 9 | `Change the account names, the PC name or the gaming tweaks first? [y/N]` | You have no `config\settings.local.json` and didn't give `-Settings` | The kit's defaults are used (the default: press Enter). With `y` it asks for each, checks them as the build does and writes the file ([your settings](CONFIGURATION.md#your-settings)) |
+| 10 | `Pause the protection for this build? [y/N]` | Defender's Controlled Folder Access or its ASR prevalence rule is on, as on a PC installed from the kit ([The build PC](CONFIGURATION.md#the-build-pc)) | `Stopped: nothing was built, and the protection stays on.` (the default) |
+| 11 | `Test this ISO in a virtual machine now (about 30 minutes)? [Y/n]` | The build succeeded and Hyper-V is enabled | Run `C:\W11Kit\launchers\Run-VmTest.cmd` later |
 
 Before the first question the window shows a short notice: installing the ISO erases a disk, you
 need your own licence and accept Microsoft's licence terms by building, the ISO is private, no
@@ -356,6 +370,10 @@ licence lets you install and use any number of copies on your own devices to dep
 them, and forbids sharing, distributing or lending it to anyone else. That is one more reason,
 after the passwords on them, never to give the ISO or the stick away.
 
+`BuildInputs\` also holds what restores them: `Restore-BuildInputs.cmd` and its script, the
+build-tool installer script with the pins it checks (`Install-BuildTools.ps1`, `installers.json`)
+and the helpers both load (`KitCommon.ps1`).
+
 On the installed PC, `Restore-BuildInputs.cmd` (in the stick's `BuildInputs` folder):
 
 1. joins the parts and checks every hash;
@@ -381,7 +399,7 @@ a WSL distro, and your SSH keys.
 without any input from you and ends with `RESULT: PASS` or `RESULT: FAIL`. You can test the real
 ISO: the test works on a copy and never changes the ISO you install.
 
-Options, typed after `C:\W11Kit\Run-VmTest.cmd` in a Command Prompt:
+Options, typed after `C:\W11Kit\launchers\Run-VmTest.cmd` in a Command Prompt:
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -426,10 +444,10 @@ The drivers always come from the PC you reinstall, while it still runs its curre
 you build on a different PC:
 
 1. Copy the kit to the PC you reinstall as well.
-2. There, run `C:\W11Kit\New-Profile.cmd` and `C:\W11Kit\Run-Harvest.cmd`.
+2. There, run `C:\W11Kit\launchers\New-Profile.cmd` and `C:\W11Kit\launchers\Run-Harvest.cmd`.
 3. Copy `C:\W11Kit\profiles\<id>\`, `C:\W11Kit\work\DriverExport` and
    `C:\W11Kit\work\DriverExport.zip` (with its `.sha256`) to the same places on the build PC.
-4. Build there with `C:\W11Kit\Run-Build.cmd -Profile <id>`. With `-Profile`, `Run-Build.cmd`
+4. Build there with `C:\W11Kit\launchers\Run-Build.cmd -Profile <id>`. With `-Profile`, `Run-Build.cmd`
    asks nothing about a profile, and it doesn't offer a harvest for a profile of another PC model.
 
 The build prints `[NOTE] Its match does not fit this PC (...)` when you build for a profile that

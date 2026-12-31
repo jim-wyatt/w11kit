@@ -40,7 +40,7 @@ Before the steps: [What you need](#what-you-need) and
 
 | | |
 |---|---|
-| **The PC you reinstall** | It runs **Windows 11 Pro** (or Enterprise or Education), version 24H2 or later, today. It has a 64-bit Intel or AMD processor (not ARM) and meets Windows 11's requirements: *[Secure Boot](GLOSSARY.md#secure-boot)* and *[TPM 2.0](GLOSSARY.md#tpm)* |
+| **The PC you reinstall** | It runs **Windows 11 Pro** (or Enterprise or Education), version 24H2 or later, today, or **Windows 10 Pro 22H2** ([building on Windows 10](#building-on-windows-10): tested in a virtual machine only). It has a 64-bit Intel or AMD processor (not ARM) and meets Windows 11's requirements: a supported processor, *[Secure Boot](GLOSSARY.md#secure-boot)* and *[TPM 2.0](GLOSSARY.md#tpm)*. `Run-Prepare.cmd` checks them; the kit refuses a PC that fails one ([what to do](TROUBLESHOOTING.md#windows-11s-hardware-requirements)) |
 | **A Windows 11 Pro licence for that PC** | The kit installs Pro only. Settings → System → Activation should say *Windows 11 Pro* and *Active*. A licence from your employer or school won't activate the new install: you need your own |
 | **Free space** | About **150 GB** free on `C:`: 80 GB for the build, about 50 GB more while the test in step 9 runs, and the Windows download. To check: File Explorer → **This PC** |
 | **Memory and processor** | The test virtual machine uses 6 GB of memory and 4 processor cores while it runs. A PC with 16 GB of memory is fine |
@@ -51,14 +51,39 @@ Before the steps: [What you need](#what-you-need) and
 | **Time** | About **3 to 4 hours**, plus your backup. Most of it is waiting, but some steps ask you to click *Yes* within 2 minutes, so stay near the PC |
 
 Roughly how the time adds up: the backup takes 30 minutes to a few hours; preparing and
-downloading 1 hour; building 45–75 minutes (an estimate); testing 15–45 minutes; copying and
-writing the stick 30–60 minutes; installing and checking 1 hour.
+downloading 1 hour; building 40–75 minutes; testing 10–45 minutes; copying and
+writing the stick 30–60 minutes; installing and checking 1 hour. On the
+[reference PC](../profiles/legion-t5/README.md), the build takes about 42 minutes and the test
+about 13; a slower PC takes longer.
 
 - **Windows 11 Home?** Buy the Pro upgrade first (Settings → System → Activation). Home can't
   build or test, and the kit installs Pro only.
-- **Still on Windows 10?** Update this PC to Windows 11 first, or build on another Windows 11 Pro
-  PC ([building on another PC](reference/BUILD-OPTIONS.md#building-on-another-pc)).
+- **Still on Windows 10?** See [building on Windows 10](#building-on-windows-10).
 - **Not sure your kind of PC is covered?** See [tested hardware](../README.md#tested-hardware).
+
+### Building on Windows 10
+
+> [!NOTE]
+> **Tested once, in a virtual machine.** An ISO built on Windows 10 22H2 Pro passed the kit's VM
+> test. Not tried yet: a real Windows 10 PC, drivers collected on Windows 10 (step 6), and the VM test
+> running on Windows 10 (step 9). If something goes wrong there, please
+> [report it](https://github.com/jim-wyatt/w11kit/issues). The path with the most tests behind it is
+> a Windows 11 build PC ([building on another PC](reference/BUILD-OPTIONS.md#building-on-another-pc)).
+
+A PC that runs Windows 10 Pro (or Enterprise or Education), version 22H2, can build the ISO and
+then install Windows 11 over itself, if it meets Windows 11's hardware requirements
+(`Run-Prepare.cmd` checks them). What is different:
+
+- **The image tool.** Windows 10's own DISM is too old for a Windows 11 26H2 image. The build uses
+  the newer DISM of the Windows ADK Deployment Tools, which it installs with the other build
+  tools. Microsoft supports this ([why](dev/DECISIONS.md#windows-10-22h2-builds-with-the-adks-dism)).
+- **Drivers.** Step 6 collects Windows 10's drivers. Many work on Windows 11 too, but not every
+  one: if a device doesn't work after the install, get the maker's Windows 11 driver
+  ([drivers and devices](TROUBLESHOOTING.md#drivers-and-devices)).
+- **Settings look different.** Where this guide says Settings → System → Activation, Windows 10
+  has Settings → Update & Security → Activation.
+- **Don't wait.** Windows 10 no longer gets security updates unless the PC is enrolled in
+  Extended Security Updates.
 
 > [!CAUTION]
 > **Everything on the disk you install to will be erased.** That's why step 1 is a backup.
@@ -176,11 +201,11 @@ Open a **new** Command Prompt as administrator (a new one finds the Git you just
 run:
 
 ```
-git clone --branch v0.1.4-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
-git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.4-beta
+git clone --branch v0.2.0-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
+git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.2.0-beta
 ```
 
-The first line downloads the release `v0.1.4-beta` (the project page lists newer ones: use the
+The first line downloads the release `v0.2.0-beta` (the project page lists newer ones: use the
 newest). **You'll see** a few lines ending with `done.` The second checks the release's signature:
 it prints `Good "git" signature for w11kit-release` and a fingerprint, which must be one of the two
 in [SECURITY.md](../.github/SECURITY.md#verifying-a-release) on the project's page. Anything else: stop, don't
@@ -202,7 +227,7 @@ have run. Use it only if you can't install Git yourself; `Run-Prepare.cmd` then 
    at the bottom, tick it and click **OK**. (This stops Windows warning about every file in it.)
 3. Right-click the ZIP → **Extract All…** and extract it to `C:\W11Kit-download`.
 4. Open `C:\W11Kit-download`. If you see another folder inside with the same files in it, go into
-   it. You should see files such as `Run-Prepare.cmd` and `README.md`.
+   it. You should see files such as `Start-W11Kit.cmd` and `README.md`.
 
 The last item of step 3 replaces this ZIP copy with a checked Git clone.
 
@@ -214,11 +239,16 @@ the finished ISO and the file with the passwords.
 
 *10–20 minutes, plus one restart.*
 
-`Run-Prepare.cmd` checks that this PC can build the ISO and installs what is missing. It changes
-nothing without asking.
+**`Start-W11Kit.cmd`** is the one file you double-click in this guide. It opens a menu of the kit's
+steps: type a number and press Enter. Next to each step it shows the name of the file it starts,
+for example `Run-Prepare.cmd`; the kit's messages and this guide use the same names. A step opens
+in a window of its own, and the menu stays open for the next one.
+
+The first step, `Run-Prepare.cmd`, checks that this PC can build the ISO and installs what is
+missing. It changes nothing without asking.
 
 1. Open the kit folder (`C:\W11Kit`, or `C:\W11Kit-download` if you used the ZIP) and double-click
-   **`Run-Prepare.cmd`**. Approve the UAC prompt.
+   **`Start-W11Kit.cmd`**. Type `1` and press Enter. Approve the UAC prompt.
 2. A window lists checks with `[OK   ]`, `[WARN ]` or `[BLOCK]` in front of each.
 3. It says what is missing and asks `Install them now? [Y/n]`. Type `Y` and press Enter.
 
@@ -235,7 +265,23 @@ Each one comes from its official download. The kit checks its *[hash](GLOSSARY.m
 (a file's fingerprint) and its digital signature before it runs. None of these tools end up in
 the Windows you install. By installing them you accept their publishers' licence terms.
 
-**You'll see** at the end:
+**You'll see** the checks, one line each, and then the short version. For example:
+
+```text
+In short (CHECK: read its lines above first):
+  [GO   ] Build the ISO on this PC
+  [GO   ] Test it here in a virtual machine
+  [GO   ] Reinstall this PC with it
+  [CHECK] The Windows 11 ISO from Microsoft: Windows 11 ISO
+```
+
+- **`GO`**: nothing in the way.
+- **`CHECK`**: something is missing, or could not be read. The names after the colon are the lines to
+  read above. Here the Windows ISO isn't downloaded yet: that is step 4.
+- **`NO`**: it won't work like this. The line above says why. Don't go on to install a PC that says
+  `NO` at *Reinstall this PC with it*.
+
+And at the end:
 
 ```text
 READY: this PC can build the ISO.
@@ -249,8 +295,8 @@ any key to continue*.
    administrator), so that it finds Git, and run:
 
    ```
-   git clone --branch v0.1.4-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
-   git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.4-beta
+   git clone --branch v0.2.0-beta https://github.com/jim-wyatt/w11kit.git C:\W11Kit
+   git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.2.0-beta
    ```
 
    The second line checks the signature, as in [step 2](#download-and-check-the-kit). If it
@@ -297,10 +343,21 @@ That way you know you're building from Microsoft's untouched Windows.
 
 ### If the kit doesn't know your ISO
 
-In step 8 the check may say `[FAIL] Source ISO is an accepted, official release`. That usually
-means Microsoft has published a newer ISO than the kit knows.
+Microsoft publishes a newer ISO now and then. In step 8 `Run-Build.cmd` then says `The kit does not
+know this ISO`, and asks for `The SHA-256 on Microsoft's page`. The kit compares it with your file:
 
-**You'll see:**
+1. Go back to Microsoft's download page and pick the same language. Check that it still offers
+   version **26H2**. If it is a newer release (for example 27H2), press Enter: the kit itself needs
+   an update for that release.
+2. Open **Verify your download** on that page. It lists the SHA-256 of each language. Copy the one of
+   your language, paste it into the kit's window and press Enter.
+3. **You'll see** `The same: accepted, and saved in config\source-iso.local.json`, and the build goes
+   on. If it says `NOT THE SAME`, delete the file and download it again.
+
+The kit doesn't show your file's own SHA-256 before you answer. Copy it from Microsoft's page, not
+from a tool on your PC: comparing a file with itself proves nothing.
+
+**By hand.** The check alone (`-Preflight`) asks nothing. It stops with this message instead:
 
 ```text
   [FAIL] Source ISO is an accepted, official release  SHA-256 <your file's hash> is in neither config\source-iso.json nor config\source-iso.local.json
@@ -311,7 +368,7 @@ means Microsoft has published a newer ISO than the kit knows.
             { "accepted": [ { "file": "<your file's name>", "sha256": "<your file's hash>", "verified": "<today>, against Microsoft's download page" } ] }
 ```
 
-You can accept the ISO yourself, after checking that it really is Microsoft's:
+To accept it without the question:
 
 1. Back on Microsoft's download page, after you picked the language, there is a **Verify your
    download** link. It lists the SHA-256 of each language. Find your language and compare it with
@@ -335,8 +392,8 @@ A *[hardware profile](GLOSSARY.md#hardware-profile)* is a small file that descri
 which makers' drivers to carry, which devices must work after the install, how the PC sleeps, and
 how Windows is licensed on it.
 
-1. Double-click **`C:\W11Kit\New-Profile.cmd`** and approve the UAC prompt. It asks no questions.
-   It reads this PC and writes the profile.
+1. Start **`C:\W11Kit\Start-W11Kit.cmd`**, type `2` (`New-Profile.cmd`) and approve the UAC prompt.
+   It asks no questions. It reads this PC and writes the profile.
 2. **You'll see** `Profile '<id>' written to C:\W11Kit\profiles\<id>\profile.json` in green, and a
    summary. The id (for example `dell-xps-8960`) is made from your PC's maker and model. You
    don't have to type it later: the harvest and the build find the profile that fits this PC.
@@ -364,7 +421,7 @@ other parts needs its own profile.
 **Options** (most people don't need them). In a Command Prompt:
 
 ```
-C:\W11Kit\New-Profile.cmd -Hibernate -WakeOnLan -Force
+C:\W11Kit\launchers\New-Profile.cmd -Hibernate -WakeOnLan -Force
 ```
 
 - `-Hibernate`: the PC [hibernates](GLOSSARY.md#hibernate) after 30 minutes idle and on the power
@@ -384,9 +441,9 @@ kit copies the drivers your PC uses **right now** into the new image: they work,
 safest choice. This is called the [harvest](GLOSSARY.md#harvest). Do it on the PC you reinstall,
 before you reinstall it. It changes nothing on the PC.
 
-1. Double-click **`C:\W11Kit\Run-Harvest.cmd`**. It takes the profile that fits this PC. (Only if
+1. Start **`C:\W11Kit\Start-W11Kit.cmd`** and type `3` (`Run-Harvest.cmd`). It takes the profile that fits this PC. (Only if
    your profile's `match` line said `null`: in a Command Prompt, run
-   `C:\W11Kit\Run-Harvest.cmd -Profile <id>` with your profile's id.)
+   `C:\W11Kit\launchers\Run-Harvest.cmd -Profile <id>` with your profile's id.)
 2. Approve the UAC prompt. A new window opens.
 3. **You'll see** `Hardware profile: …`, then `Exported N driver packages.`, a table of the
    drivers it keeps (`Curated: N packages. Excluded: N.`), and at the end, in green:
@@ -438,7 +495,10 @@ If that is what you want, go on to [step 8](#step-8-build-the-iso). The values a
 account that starts `Run-Build.cmd`, so start it from your own account (a double-click, or a
 normal Command Prompt), not from a window that another administrator account opened.
 
-**To change something**, make your own settings file. The kit's defaults are in
+**The account names, the PC name and the gaming tweaks** you can leave for step 8: `Run-Build.cmd`
+asks whether you want to change them, and writes the file for you.
+
+**To change something else**, make your own settings file. The kit's defaults are in
 `C:\W11Kit\config\settings.defaults.json`. **Don't edit that file.** Yours is
 `settings.local.json` next to it. It holds only what you want different, and updating the kit
 never touches it.
@@ -504,7 +564,8 @@ If you get stuck, delete `settings.local.json` and start again.
 `Run-Build.cmd` asks before each thing it does, checks everything it needs (the
 *[preflight](GLOSSARY.md#preflight)*), and then builds.
 
-1. Double-click **`C:\W11Kit\Run-Build.cmd`** and approve the UAC prompt. A new window opens.
+1. Start **`C:\W11Kit\Start-W11Kit.cmd`**, type `4` (`Run-Build.cmd`) and approve the UAC prompt. A new
+   window opens.
 
    **You'll see** first:
 
@@ -524,15 +585,27 @@ If you get stuck, delete `settings.local.json` and start again.
    | `Update the kit to its newest signed release first? [y/N]` | Press Enter (No). You just downloaded it |
    | `Build with these old updates anyway? [y/N]` (the kit's list of Windows updates is more than 70 days old) | Press Enter (No): nothing is built. Start `Run-Build.cmd` again and answer `y` to the first question. If the list is still old, `y` here builds with it; Windows Update catches up after the install |
    | `Install them now? [Y/n]` (a build tool is missing) | `Y` |
+   | `The SHA-256 on Microsoft's page (Enter: do not accept this ISO)` (the kit doesn't know your Windows ISO) | Paste it from Microsoft's page: [If the kit doesn't know your ISO](#if-the-kit-doesnt-know-your-iso) |
    | `Download this month's Windows updates (~5 GB), Microsoft's security baselines (~2 MB) and the Git and Python installers (~100 MB) now? [Y/n]` | `Y`. Everything comes from Microsoft's and the tools' official servers, and every file's hash is checked. The question names only what is still missing |
    | `No hardware profile for this PC yet. Make one now from this PC? [Y/n]` (you skipped step 5) | `Y`, unless you build for another PC or want the `generic` profile on purpose |
    | `Collect this PC's drivers now? (Only if this is the PC you will reinstall.) [Y/n]` (you skipped step 6) | `Y`, **only if this is the PC you will reinstall** |
+   | `Change the account names, the PC name or the gaming tweaks first? [y/N]` (you made no settings file in step 7) | `y` to choose them now; it asks for each. Enter keeps `LocalAdmin` and `LocalUser` |
    | `Pause the protection for this build? [y/N]` (Defender's ransomware protection is on) | Read the lines above it, then `y`. The build turns the protection back on when it ends. Enter (No) stops: nothing is built ([the build PC](reference/CONFIGURATION.md#the-build-pc)) |
 
 3. The preflight follows. It reads the Windows ISO (about a minute) and lists its checks with
    `[OK  ]`, `[NOTE]` or `[FAIL]`. If a line says `[FAIL]`, the build stops with `Pre-flight
    failed: … Nothing was changed.` The line says what is wrong; the common ones are in the table
    below.
+
+   ```text
+   Pre-flight checks:
+     [OK  ] Source ISO  C:\Users\Alex\Downloads\Windows11_Client_x64_en-us_26300_9457.iso
+     [OK  ] Source ISO is x64 media  efi\boot\bootx64.efi
+     [OK  ] Source ISO is an accepted, official release  Windows11_Client_x64_en-us_26300_9457.iso (26300.9457)
+     [OK  ] Curated drivers  C:\W11Kit\work\DriverExport\_Curated (16 INF files)
+     ...
+   ```
+
 4. The build runs through steps that start with `==> [time]`, for example `Adding <update>.msu`,
    `Component cleanup`, `Adding drivers from …`, `Verifying the image …` and `Building …iso`.
    Some steps print nothing for 10 minutes or more. That's normal. Don't close the window. The
@@ -557,7 +630,7 @@ If you get stuck, delete `settings.local.json` and start again.
    Answer `Y`: that is [step 9](#step-9-test-it-in-a-virtual-machine). While it runs, save the
    passwords (below).
 
-**Only want the check?** `C:\W11Kit\Run-Build.cmd -Preflight` (in a Command Prompt) asks nothing,
+**Only want the check?** `C:\W11Kit\launchers\Run-Build.cmd -Preflight` (in a Command Prompt) asks nothing,
 downloads nothing and changes nothing. It ends with `Pre-flight passed. Nothing was changed.` in
 green, or with the `[FAIL]` lines. `[FAIL]` lines about the updates, the security baselines, the
 installers or the drivers are normal before the first build: the build itself offers to get them.
@@ -614,7 +687,7 @@ Every option of the build: [build options](reference/BUILD-OPTIONS.md#build-opti
 
 ## Step 9: Test it in a virtual machine
 
-*15–45 minutes. You only start it; it runs by itself.*
+*10–45 minutes. You only start it; it runs by itself.*
 
 Before you erase your PC, the kit installs the new ISO in a
 *[virtual machine](GLOSSARY.md#virtual-machine-vm)* (a simulated PC inside Windows, using
@@ -622,17 +695,25 @@ Hyper-V) and checks the result. Everything happens as it will on your PC: Setup,
 *[first-boot setup](GLOSSARY.md#first-boot-setup)*, the restart, and the validator's report.
 
 1. If you answered `Y` at the end of the build, the test is already running. Otherwise
-   double-click **`C:\W11Kit\Run-VmTest.cmd`** and approve the UAC prompt. It tests the newest
-   ISO in `C:\W11Kit\work`.
+   start **`C:\W11Kit\Start-W11Kit.cmd`**, type `5` (`Run-VmTest.cmd`) and approve the UAC prompt. It tests
+   the newest ISO in `C:\W11Kit\work`.
 2. The test keeps the PC from going to sleep while it runs. On a laptop, keep the lid open and
    the charger plugged in: a PC that sleeps makes the test run out of time and fail.
 3. **You'll see** lines with times, such as `Making a test copy of …`, `VM started: Windows Setup
    is running (unattended)`, `VM restarted (#1)`, `PostInstall reported: …` and `Windows is back
    up after the PostInstall restart`. You can watch the virtual PC (Hyper-V Manager →
    *W11Kit-ISO-Test* → Connect), but don't type anything in it.
-4. At the end it prints a **VM TEST SUMMARY** and, last, in green:
+4. At the end it prints a **VM TEST SUMMARY** and, last, in green, `RESULT: PASS`. For example (from
+   the reference PC, shortened):
 
    ```text
+   ================ VM TEST SUMMARY (Hyper-V) ================
+   ISO boot manager: Windows UEFI CA 2023
+   Restarts: 3; outcome: complete
+   Cached answer files in Windows\Panther: none (removed)
+   Validation (pre-restart snapshot, W11Kit-Validation.json): 0 unexpected FAIL/WARN, 11 expected in a VM (config\vm-expected.json)
+     expected   FAIL Audio | Realtek HD Audio:  [hardware check (profile): the VM has none of that hardware]
+     expected   FAIL Network | MediaTek RZ616 Wi-Fi: not found  [hardware check (profile): the VM has none of that hardware]
    RESULT: PASS
    ```
 

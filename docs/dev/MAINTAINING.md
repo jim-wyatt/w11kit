@@ -19,7 +19,19 @@ Commands here are for a contributor's shell (WSL or Linux, from the repository),
 Do this after Microsoft's update day, the second Tuesday of the month.
 On the public repository, the workflow `.github/workflows/stale-pins.yml` asks the catalog every
 Wednesday and opens an issue when there are newer updates than the pins (one open issue at a
-time; a later run with a different list adds it as a comment): it downloads and changes nothing.
+time; a later run with a different list adds it as a comment). It downloads nothing. Each check that
+worked, also one that finds nothing, is one commit on the public branch `next`: a line in
+[docs/UPDATE-CHECKS.md](https://github.com/jim-wyatt/w11kit/blob/next/docs/UPDATE-CHECKS.md) with
+the date, the pins it checked, what is newer and the run. A week without a line is a week whose check
+failed or didn't run: look at the workflow's runs.
+
+GitHub runs the schedule from `main`, so it checks the newest release's pins, with the workflow that
+release has. To check the pins on `next`, or to use a newer workflow before it is released, start it
+there by hand:
+
+```
+gh workflow run stale-pins.yml --repo jim-wyatt/w11kit --ref next
+```
 
 ### 1. The updates
 
@@ -203,7 +215,7 @@ To pin a newer version, change `version`, `file`, `url`, `sha256` and `signer` *
    The kit compares the whole subject, so copy it exactly. If Git's signer changes, change the
    name in [GUIDE step 2](../GUIDE.md#install-git) too: the guide tells people to check it by
    hand before the kit exists on their PC.
-4. **Test** that `C:\W11Kit\Run-Prepare.cmd` installs it on a PC without the tool.
+4. **Test** that `C:\W11Kit\launchers\Run-Prepare.cmd` installs it on a PC without the tool.
 
 A PC that already has a tool keeps its version: the kit leaves an installed tool alone. `oscdimg`
 is used only when it is signed by exactly the ADK's pinned signer, so a wrong `signer` under
@@ -229,7 +241,8 @@ The `.cer` holds only the public key. Preflight checks that it is a Document Enc
 certificate.
 
 The private key can't be exported, so it doesn't survive a reinstall of that PC: the passwords
-files made for it can't be read afterwards. Read the ones you still need before you reinstall,
+files made for it can't be read afterwards, unless you have
+[a recovery certificate](#a-recovery-certificate). Read the ones you still need before you reinstall,
 then make a new certificate on the new install and replace the `.cer` before the next build.
 
 **Build** with `-EncryptAccountsTo C:\W11Kit\work\accounts-recipient.cer`.
@@ -255,6 +268,41 @@ Good to know:
 - **The ISO still holds the passwords**, only obfuscated, as any unattended install must. Every
   local user of the build PC can read the ISO. The forced change at first sign-in retires them.
 - The VM test keeps only a copy of the answer file with the passwords removed.
+
+### A recovery certificate
+
+Optional. With `-AccountsRecoveryCert <file.cer>` next to `-EncryptAccountsTo`, the build encrypts
+the passwords to a second certificate too. Either private key opens the file, on its own. Keep the
+second one away from the build PC: it is for the day that PC is lost or reinstalled.
+
+**Once, make it** on another computer, with OpenSSL (it is in WSL and in most Linux systems). It
+asks for a passphrase, which protects the private key:
+
+```
+openssl req -x509 -newkey rsa:3072 -sha256 -days 3650 -subj "/CN=W11Kit accounts recovery" \
+    -addext "keyUsage=critical,keyEncipherment,dataEncipherment" \
+    -addext "extendedKeyUsage=1.3.6.1.4.1.311.80.1" \
+    -keyout recovery-key.pem -out accounts-recovery.cer
+```
+
+- `accounts-recovery.cer` is public. Copy it to `C:\W11Kit\work\` on the build PC.
+- `recovery-key.pem` is the private key. Store it where you keep your other keys, never on the build
+  PC, with its passphrase somewhere else.
+
+**Build** with both: `-EncryptAccountsTo C:\W11Kit\work\accounts-recipient.cer
+-AccountsRecoveryCert C:\W11Kit\work\accounts-recovery.cer`. Preflight checks that the second one is a
+Document Encryption certificate, not the first one again, and that the file holds no private key.
+
+**Read a passwords file with it**, on any computer with OpenSSL. Try it once, right after the first
+build that uses it:
+
+```
+openssl cms -decrypt -inform PEM -in accounts.txt.cms -recip accounts-recovery.cer -inkey recovery-key.pem
+```
+
+Only files written after the certificate was added can be opened with it.
+
+### Direct builds and test cycles
 
 A build asks nothing when you call `scripts\Build-Iso.ps1` directly: the questions belong to
 `Run-Build.cmd`. Running a whole test cycle on a runner: [CI](CI.md).
@@ -332,6 +380,12 @@ Things to know when you change a page or add one:
 - **The front page states no score and no number of its own.** It links to the page that has
   the number and its reason. When the roadmap or the status changes, check `site/index.md`: it
   summarizes both.
+- **The kit's messages link to the website**, to the section they mean:
+  `https://jim-wyatt.github.io/w11kit/docs/GUIDE.html#step-12-install`. A page's address is its
+  Markdown file with `.html` (`.github/X.md` is `project/X.html`), and the anchor is the
+  heading's. The syntax gate checks every such link against the Markdown file, so renaming a
+  heading that a message points to fails the gate. Comments in the code keep file paths. The
+  same pages are in the kit folder under `docs\`, for reading offline.
 - **Folders in `exclude` have no trailing slash.** With one, Jekyll still walks into the
   folder, and a `README.md` in it would be published.
 - `robots.txt` is published for completeness. Search engines read only the one at the top of
@@ -432,7 +486,8 @@ itself ([below](#publishing-an-interim-version)).
 
 A test of one commit proves another when the two build the same image. The *image-input hash* of a
 commit is the SHA-256 of these lines, one per path, sorted by path: `<git object id> <path>` for
-`config`, `payload`, `profiles`, `scripts` and each top-level `*.cmd` file. A change to the docs,
+`config`, `payload`, `profiles`, `scripts`, `launchers` (a commit before 0.2.0 has none) and each
+top-level `*.cmd` file. A change to the docs,
 `dev/`, the CI files or the README does not change it; a change to anything the image is built
 from does. The build manifest names the built commit (`kitRevision`), and the hash is computed
 from that commit, never typed in. `python3 dev/Get-ReleaseEvidence.py --image-hash <commit>` prints
@@ -442,7 +497,7 @@ The tree ids are the same in the working repository and in the public tag, so an
 recompute the hash from the tag with plain git (`<tag>` is the release tag):
 
 ```bash
-for p in config payload profiles scripts $(git ls-tree --name-only <tag> | grep '[.]cmd$'); do echo "$(git rev-parse <tag>:$p) $p"; done | LC_ALL=C sort -k2,2 | sha256sum
+for p in config payload profiles scripts $(git ls-tree --name-only <tag> | grep -e '^launchers$' -e '[.]cmd$'); do echo "$(git rev-parse <tag>:$p) $p"; done | LC_ALL=C sort -k2,2 | sha256sum
 ```
 
 ### Publishing a release
@@ -490,7 +545,9 @@ comes from `TAG` in `dev/Export-Public.sh`: raise it with the CHANGELOG section.
    why before the release. Only the
    maintainer can push tags: the `release tags` ruleset stops anyone else from creating a `v*`
    tag, and anyone from moving or deleting one.
-6. Create the GitHub release as a **draft** from the tag, with the CHANGELOG section as its notes.
+6. Create the GitHub release as a **draft** from the tag, with the CHANGELOG section as its notes:
+   `python3 dev/Get-ReleaseNotes.py <version>` prints it with full addresses, because the changelog's
+   relative links lead nowhere on a release page.
    Attach the test evidence. Each passed CI run already wrote `evidence-<profile>.md` in its
    results folder (with the image-input hash and no version: the version isn't known then), and
    `Land-Release.sh --evidence` takes that file as it is. To put the version in the title, run
@@ -545,16 +602,20 @@ It does these steps, and stops at the first that fails:
 2. Clones the public repository afresh into a temporary folder.
 3. Makes one commit with the exported tree, under `W11Kit contributors`, in UTC, unsigned. Its
    parent is `next`. If a release has landed on `main` since, the release commit is its second
-   parent. If there is no `next` yet, its parent is `main`. It shows the commit, the files
+   parent. If there is no `next` yet, its parent is `main`. `docs/UPDATE-CHECKS.md`, the page
+   the [weekly check](#monthly-move-the-pins) writes, exists only on `next`: it is carried over as it
+   is there. It shows the commit, the files
    changed since the previous `next`, and the size of the change since the release.
 4. Asks, then pushes the commit to `next`, always as a fast-forward, and checks that `next` is
    that commit.
 
 Run it again after a stop: when `next` already holds this export, it says so and does nothing.
 It never changes `main` and makes no tag. A release is still made from the working repository
-([above](#publishing-a-release)), never from `next`. On GitHub, the `next` ruleset lets only the
-maintainer push to `next`, and stops anyone from force-pushing or deleting it; the lint workflow
-runs on every push.
+([above](#publishing-a-release)), never from `next`. On GitHub, only the maintainer has write
+access, and of the workflows only `stale-pins` asks for it (its `record` job). The `next` ruleset
+lets both add commits, and stops everyone but the maintainer from force-pushing or deleting the
+branch. The lint workflow runs on every push of the maintainer's; GitHub starts no workflow for a
+commit made by a workflow.
 
 ### The release keys
 

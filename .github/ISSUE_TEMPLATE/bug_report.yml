@@ -10,7 +10,7 @@ body:
         Thanks for the report. **Never paste passwords**: not `accounts.txt` / `test-accounts.txt`,
         not an `autounattend.xml` from a built ISO, not a product key. Remove personal data
         (computer name, MAC addresses, user names, serial numbers) from logs and reports.
-        **The easy way:** run `Collect-Diagnostics.cmd` in your kit folder and attach the zip it puts
+        **The easy way:** start `Start-W11Kit.cmd` in your kit folder, type `6`, and attach the zip it puts
         on your Desktop (drag it into *Anything else*). It collects the log excerpts and the
         FAIL / WARN rows asked for below with that personal data already replaced, and never reads
         the passwords files. Look inside the zip before you attach it.
@@ -20,7 +20,7 @@ body:
     attributes:
       label: Kit release
       description: "`git describe --tags` in your kit folder (e.g. C:\\W11Kit). A ZIP copy: the version in its docs/CHANGELOG.md."
-      placeholder: v0.1.4-beta
+      placeholder: v0.2.0-beta
     validations:
       required: true
   - type: input

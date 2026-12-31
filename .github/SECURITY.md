@@ -48,7 +48,7 @@ under the [MIT License](../LICENSE).
 
 In scope:
 
-- **The kit's scripts**: the launchers (`*.cmd`), `scripts/` (build, harvest, profile tools,
+- **The kit's scripts**: the launchers (`Start-W11Kit.cmd`, `launchers/`), `scripts/` (build, harvest, profile tools,
   the download scripts, the VM test) and `payload/` (first-boot setup, validator, BitLocker
   helper). For example: a secret written where it shouldn't be (console, log, a file other users
   can read, the image), a download that isn't checked against its pinned hash or signature,
@@ -77,7 +77,7 @@ handles passwords and folders in
 
 | | |
 |---|---|
-| **Generated passwords** | Each build makes the two accounts' one-time passwords with the operating system's cryptographic random generator: 20 letters and digits, about 114 bits. They are written only to `C:\W11Kit\work\accounts.txt`, which only administrators and Windows itself can read (or only encrypted to your certificate, with `-EncryptAccountsTo`). They are never shown in the console, the build log or the VM test's results |
+| **Generated passwords** | Each build makes the two accounts' one-time passwords with the operating system's cryptographic random generator: 20 letters and digits, about 114 bits. They are written only to `C:\W11Kit\work\accounts.txt`, which only administrators and Windows itself can read (or only encrypted to your certificate, with `-EncryptAccountsTo`, and to a recovery certificate if you give one). They are never shown in the console, the build log or the VM test's results |
 | **Build folders locked** | The kit folder and its work folder can be changed by administrators and Windows itself only; other users can read them. A standard account can't simply change the scripts that run as administrator or what goes into the image. This narrows one path; it doesn't rule out compromise |
 | **Inputs checked** | The Windows ISO, Microsoft's baseline files and the build-tool installers are checked against SHA-256 hashes pinned in `config/`; the installers also against their signer. Each update file is checked, right before it is applied, against the SHA-1 hash that Microsoft's Update Catalog puts in its file name and against Microsoft's Authenticode signature, which uses SHA-256 (the kit pins update numbers, not update hashes). Drivers are checked against the list the harvest wrote |
 | **One-time passwords in the ISO** | Any unattended install needs the passwords in its answer file. In the ISO they are **only obfuscated (base64), not encrypted**: anyone with the ISO or the stick can read them. That is why both accounts must choose a new password at the first sign-in, and why Setup's cached answer files are deleted from the installed PC (the validator FAILs if they remain) |
@@ -108,12 +108,12 @@ maintainer's PC, signs only if the first is lost (`w11kit-release-backup`, finge
 [config/release-signers](../config/release-signers). Check a clone of a release, in a Command Prompt:
 
 ```
-git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.1.4-beta
+git -C C:\W11Kit -c gpg.ssh.allowedSignersFile=C:/W11Kit/config/release-signers verify-tag v0.2.0-beta
 ```
 
 It prints `Good "git" signature for w11kit-release` (or `w11kit-release-backup`) and the key's
 fingerprint. Compare that with the fingerprints above, as shown on the project's page. Then check that the release was signed
-under its own name: `git -C C:\W11Kit cat-file tag v0.1.4-beta` shows a line `tag v0.1.4-beta`
+under its own name: `git -C C:\W11Kit cat-file tag v0.2.0-beta` shows a line `tag v0.2.0-beta`
 (an old release published again under a newer name shows its old name there).
 
 **Releases before 0.1.1-beta** were signed with an earlier key, replaced in 0.1.1-beta and
@@ -165,6 +165,21 @@ is for. A ZIP download has no signature, and its scripts run before anything is 
 guide installs Git first and clones the release, so the check comes before the kit runs
 ([step 2](../docs/GUIDE.md#step-2-get-the-kit)).
 
+### What "reproducible" means here
+
+Two builds from the same release, the same settings and the same PC give **the same inputs and the
+same configuration**. They do not give the same file: the ISO's SHA-256 differs every time.
+
+| Repeatable, and checked by the build | Different in every build |
+|---|---|
+| The Windows ISO, Microsoft's updates and baselines, and the installers of Git and Python: pinned, and refused if the hash is wrong | The passwords, and the new names of the two built-in accounts |
+| The settings, policies, features and removed apps: read back from the finished image | Dates and times inside the image, and the order in which Windows' own tools write it |
+| The drivers of one harvest: every file against the harvest's hash list | The drivers of a later harvest, if that PC's drivers were updated meanwhile |
+
+The build records the hash or the exact file name of what went in, in the `.manifest.json` next to the ISO.
+So you can check *what* an image was made from. You can't check an ISO by rebuilding it and
+comparing the two files, and nobody needs to: you build your own ISO, and the project publishes none.
+
 ### If the release key is lost or stolen
 
 The release key is an SSH key on the maintainer's PC, protected by a passphrase. A backup key,
@@ -203,8 +218,9 @@ scanner may flag it. What it does and doesn't do here:
 - **Your antivirus still sees everything.** Windows hands the script text to the installed
   antivirus before it runs (the Antimalware Scan Interface), exactly as for a script file.
 - **The kit never asks you to turn antivirus protection off.** Two things it does around
-  Microsoft Defender, both visible in the build's output: it refuses to build while *Controlled
-  folder access* is on (DISM can't work with it; turning it off is your decision), and while a
+  Microsoft Defender, both visible in the build's output: `Run-Build.cmd` asks
+  whether to pause *Controlled folder access* and one attack surface reduction rule for the build
+  if they are on (DISM can't work with them), and turns them back on at the end; and while a
   build runs it excludes its own work folders from attack surface reduction rules, then removes
   those exclusions.
 - **If your antivirus flags a launcher:** open the `.cmd` in Notepad; it is a few lines and

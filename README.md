@@ -24,7 +24,8 @@ power user can follow. That is the direction, not today's state: what works now 
 planned is in [Where this is going](#where-this-is-going).
 
 **New here?** [Is this for you?](#is-this-for-you) · [What it costs](#what-it-costs) ·
-[Start with the guide](docs/GUIDE.md). Read the box below first.
+[Start with the guide](docs/GUIDE.md). Read the box below first. All of the documentation is
+easier to read on the website: <https://jim-wyatt.github.io/w11kit/>.
 
 > **Important: read before you use this**
 >
@@ -70,7 +71,9 @@ planned is in [Where this is going](#where-this-is-going).
 
 **Yes, if:**
 
-- your PC runs Windows 11 **Pro** today and you have your own Pro licence for it;
+- your PC runs Windows 11 **Pro** today, or Windows 10 **Pro** 22H2 (tried once, in a virtual machine:
+  [building on Windows 10](docs/GUIDE.md#building-on-windows-10)), and you have your own Pro licence
+  for it;
 - you are comfortable in Windows Settings and can follow exact steps, even if you have never
   built install media or done a clean install;
 - you want local accounts (no Microsoft account for Windows itself) and a locked-down PC;
@@ -105,6 +108,9 @@ Your first build, step by step, from downloading the kit to a checked, encrypted
 don't know are in the [glossary](docs/GLOSSARY.md). If something doesn't look as described, see
 [troubleshooting](docs/TROUBLESHOOTING.md).
 
+In the kit folder there is one file to double-click: **`Start-W11Kit.cmd`**, a menu of the steps
+([the launchers](docs/reference/BUILD-OPTIONS.md#the-launchers)).
+
 ## What you get
 
 - **Windows 11 Pro 26H2** with the month's updates built in
@@ -126,6 +132,9 @@ don't know are in the [glossary](docs/GLOSSARY.md). If something doesn't look as
 - **Checked three times**: the build reads the finished image back before it writes the ISO; a
   hands-off test install in a virtual machine must end in `RESULT: PASS`; and *Validate PC* on the
   installed PC checks about 150 rows covering several hundred settings.
+
+**Reproducible** here means the same inputs and the same configuration, not a bit-for-bit identical
+ISO ([what you can repeat](.github/SECURITY.md#what-reproducible-means-here)).
 
 What one PC model needs (drivers, device checks, sleep and wake, licence source) is in a small
 **hardware profile** ([profiles](docs/reference/PROFILES.md)). Your own choices (time zone,
@@ -154,7 +163,7 @@ written for people who are not professionals. The plan, in the order it is meant
 
 | Planned | Today |
 |---|---|
-| **Build from Windows 10 22H2 or Windows 11**, so you can build on the PC you have and install over it | The build PC must run Windows 11 Pro |
+| **Build from Windows 10 22H2 or Windows 11**, so you can build on the PC you have and install over it | Works on Windows 11. On Windows 10 22H2, one build in a virtual machine passed the VM test; no real Windows 10 PC has been tried yet ([building on Windows 10](docs/GUIDE.md#building-on-windows-10)) |
 | **Published compliance mappings**: each setting traced to Microsoft's security baseline, the CIS benchmark, the DISA STIG and NIST SP 800-53, generated from the checks the kit actually runs | Microsoft's baselines are applied and checked; selected STIG settings are adopted, with a [rule-by-rule review](docs/dev/reviews/STIG-REVIEW.md). No published mapping yet |
 | **An evidence pack with every release**: the VM-test results, the validator report, the mappings and the build manifest, signed with the release key, and a plain-language summary | Each release carries its VM-test evidence; the tag is signed |
 | **Proof of where a fresh install connects**: a published network capture of its first hours | Not done yet |
@@ -198,8 +207,10 @@ the PC it runs on: [Secure Boot 2023 certificates](docs/reference/SECURITY-BASEL
 | | |
 |---|---|
 | **Tested** (build and Hyper-V VM test; `legion-t5` also a real install) | The reference profile `legion-t5` (Lenovo Legion T5 30AGB10: AMD Ryzen CPU, NVIDIA GeForce graphics, Realtek wired network, MediaTek Wi-Fi) and the `generic` profile. English (United States). Build PC: Windows 11 Pro |
-| **Expected to work, unproven** | A real install on other models. Intel CPUs. Intel or AMD graphics. Laptops. PCs with Wi-Fi only (the install expects a network cable). A `hibernate` profile on a PC that only supports Modern Standby |
-| **Not supported** | Display languages other than English (`en-US`, `en-GB`) for now ([why](docs/reference/CONFIGURATION.md#another-language)). ARM64 PCs. Windows 11 Home (as the build PC or as the installed edition). A Windows 10 build PC, for now (it is [planned](#where-this-is-going)). Dual boot. PCs managed by an employer or school. Upgrading an existing install in place |
+| **Expected to work, unproven** | A real install on other models. Intel CPUs. Intel or AMD graphics. Laptops. PCs with Wi-Fi only (the install expects a network cable). A `hibernate` profile on a PC that only supports Modern Standby. A real Windows 10 22H2 build PC, with drivers collected on it (a build in a Windows 10 virtual machine passed the VM test) |
+| **Not supported** | Display languages other than English (`en-US`, `en-GB`) for now ([why](docs/reference/CONFIGURATION.md#another-language)). ARM64 PCs. Windows 11 Home (as the build PC or as the installed edition). Dual boot. PCs managed by an employer or school. Upgrading an existing install in place |
+
+Every PC it was tried on, with what was done: [compatibility](docs/COMPATIBILITY.md).
 
 Installed it on another model? A [hardware profile](.github/CONTRIBUTING.md#contributing-a-hardware-profile)
 with your report helps the next person.
@@ -236,6 +247,7 @@ The same pages as a website, with a menu: <https://jim-wyatt.github.io/w11kit/>.
 | [Monthly routine](docs/MONTHLY.md) | Backup, BIOS check, *Validate PC*, a fresh ISO |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | What you see, what it means, what to do |
 | [Glossary](docs/GLOSSARY.md) | Every term in plain words |
+| [Compatibility](docs/COMPATIBILITY.md) | Which PCs it has been tried on |
 
 **Understand it**
 

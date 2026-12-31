@@ -44,7 +44,7 @@ links.
 
 - **New functionality comes with tests.** A new check, option, script or profile field is not
   finished until something tests it: a case in `dev/Test-Units.py` for Python logic, a profile
-  rule in `dev/Test-Profiles.py`, a row in `config/vm-expected.json` or a validator check for what
+  rule case in `dev/Test-Profiles.ps1`, a row in `config/vm-expected.json` or a validator check for what
   the image contains, or the updater test in `dev/Test-KitUpdate.ps1`.
 - **Each bug fix comes with a regression test, where one can be written.** The test fails
   without the fix and passes with it. Where none can be written (for example, it needs real
@@ -106,7 +106,7 @@ Every fact has one home; other pages link to it.
 | A security setting or an exception to a baseline | [SECURITY-BASELINE](../docs/reference/SECURITY-BASELINE.md), the validator, and `Test-OfflineImage.ps1` if the image carries it |
 | What the image configures (registry, features, power, accounts) | [CONFIGURATION](../docs/reference/CONFIGURATION.md); apps: [REMOVED-APPS](../docs/reference/REMOVED-APPS.md) |
 | A field of the settings file | [Your settings](../docs/reference/CONFIGURATION.md#your-settings), `config/settings.defaults.json`, and every reader of the field |
-| Profile fields or their rules | [PROFILES](../docs/reference/PROFILES.md), and both profile checks ([syntax gate](../docs/dev/TESTING.md#syntax-gate)) |
+| Profile fields or their rules | [PROFILES](../docs/reference/PROFILES.md), and a rule case in `dev/Test-Profiles.ps1` ([syntax gate](../docs/dev/TESTING.md#syntax-gate)) |
 | Driver harvest or selection | [DRIVERS](../docs/reference/DRIVERS.md) |
 | A launcher, a build option, an input, an output | [BUILD-OPTIONS](../docs/reference/BUILD-OPTIONS.md) |
 | How the build works inside | [BUILD-INTERNALS](../docs/dev/BUILD-INTERNALS.md) |
@@ -147,6 +147,20 @@ the install ([profiles](../docs/reference/PROFILES.md)). To add one:
 6. Open the pull request, or a *New hardware profile* issue with the same evidence.
 
 A profile without a real-install report can be merged as *VM-tested only*; its README says so.
+
+The same pull request adds the model's line to [the compatibility table](../docs/COMPATIBILITY.md).
+
+**What the reviewer checks** before a profile is merged:
+
+- `match` fits this model only, not every PC of that maker.
+- `drivers.providers` names the makers of the hardware: no utilities, no update tools.
+- `computerName` is `null` or a model name, never the name of somebody's own PC.
+- `productKey` is `firmware` only when the README says that the firmware key is for Pro.
+- `security.kernelDmaProtection` is `required` only when the README says which BIOS settings turn it
+  on, and that Windows reported it *On*.
+- Every device in `checks[]` is part of the model, with its hardware ID in the README.
+- The README, the report and the pull request hold no personal data.
+- The VM test's `RESULT: PASS` is for this profile and this version of the kit.
 
 ## What will not be accepted
 

@@ -442,6 +442,18 @@ if ($s.Code -ne 0) { throw "installed, but 'sysmon -c' (show the running configu
         }
     } catch { Fail 'Secure Boot certificates' $_ }
 
+    # --- 4d. Recovery partition: 250 MB free for Windows RE updates ----------
+    # Setup's default recovery partition leaves less than the 250 MB Microsoft asks for,
+    # and a Windows RE update that runs out of room fails with 0x80070643. Microsoft's
+    # resize (KB5028997), only when needed; before the restore point, while BitLocker is off.
+    Step 'Recovery partition: room for Windows RE updates'
+    try {
+        Invoke-Bounded 'Recovery partition resize' @"
+& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '$root\Resize-RecoveryPartition.ps1'
+if (`$LASTEXITCODE -ne 0) { throw "exit code `$LASTEXITCODE" }
+"@ 10
+    } catch { Fail 'Recovery partition' $_ }
+
     # --- 5. System Restore ---------------------------------------------------
     Step 'System Restore'
     try {
@@ -677,7 +689,7 @@ finally {
             "     and $root\postinstall-status.json."
             ''
             'Only the security policies (baselines, overrides, kit policies; no restart), from the same'
-            'administrator PowerShell (docs/reference/SECURITY-BASELINE.md, "Changing a setting later"):'
+            'administrator PowerShell (https://jim-wyatt.github.io/w11kit/docs/reference/SECURITY-BASELINE.html#changing-a-setting-later):'
             "  cd $root"
             '  $p = (Get-Content -Raw profile.json | ConvertFrom-Json).power.mode'
             '  & ([scriptblock]::Create((Get-Content -Raw .\Apply-Policy.ps1))) -PowerMode $p -Settings (Get-Content -Raw settings.json | ConvertFrom-Json) -LogDir .\Logs'

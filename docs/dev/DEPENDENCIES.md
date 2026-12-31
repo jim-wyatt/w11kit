@@ -28,6 +28,9 @@ Where they come from:
 - **Source ISO**: [microsoft.com/software-download/windows11](https://www.microsoft.com/software-download/windows11),
   by hand, in a browser. Microsoft blocks scripted ISO downloads. An ISO the kit does not list
   yet goes into your own `config/source-iso.local.json`.
+- **How the scripts ask.** The Python download scripts send `W11Kit` as their User-Agent
+  (`scripts/kitfetch.py`): they don't pose as a browser. It carries no version and no address. The
+  Update Catalog, its download servers, `download.microsoft.com`, GitHub and python.org accept it.
 - **Updates**: the [Microsoft Update Catalog](https://www.catalog.update.microsoft.com), fetched
   by `scripts/Get-Updates.py`.
 - **Baselines**: Microsoft's

@@ -139,7 +139,8 @@ Today
 You don't need to write code, and you don't need to have built install media before.
 The guide explains every step and every term.
 
-- Your PC runs Windows 11 **Pro** today, and you have your own licence.
+- Your PC runs Windows 11 **Pro** today, and you have your own licence. Windows 10 Pro 22H2 can build
+  too, but was tried only once, in a virtual machine: [building on Windows 10](../docs/GUIDE.md#building-on-windows-10).
 - You want local accounts and a locked-down PC.
 - You have a spare evening and a backup drive.
 
@@ -156,7 +157,7 @@ Planned
 Telemetry, Recall, Copilot, ads, a forced Microsoft account: the aim is to answer each one
 with evidence, not with a claim. That is the direction, not today's state.
 
-- Today the build PC must run Windows 11 Pro. Building from Windows 10 22H2 is planned.
+- Building from Windows 10 22H2 works in a virtual machine: the ISO passed the VM test. No real Windows 10 PC has been tried yet. The best-tested build PC runs Windows 11 Pro.
 - Today the settings exist and are checked. The page that answers each objection is planned.
 
 [Where this is going](../README.md#where-this-is-going)
@@ -252,7 +253,7 @@ are in the [roadmap](../docs/ROADMAP.md).
 
 | Planned | Today |
 |---|---|
-| **Build from Windows 10 22H2 or Windows 11** | The build PC must run Windows 11 Pro |
+| **Build from Windows 10 22H2 or Windows 11** | Windows 11 Pro is the proven build PC. On Windows 10 22H2, one build in a virtual machine passed the VM test |
 | **Published compliance mappings**: each setting traced to Microsoft's baseline, the CIS benchmark, the DISA STIG and NIST SP 800-53 | Microsoft's baselines are applied and checked. Selected STIG settings are adopted, with a [rule-by-rule review](../docs/dev/reviews/STIG-REVIEW.md). No published mapping yet |
 | **An evidence pack with every release**, signed, with a plain-language summary | Each release carries its VM-test evidence. The tag is signed |
 | **Proof of where a fresh install connects**: a published network capture | Not done yet |
@@ -267,9 +268,6 @@ are in the [roadmap](../docs/ROADMAP.md).
 Planned next
 {: .label .planned}
 
-- Refuse an unsupported PC with a clear reason, before anything is downloaded.
-- One launcher at the top of the kit folder instead of five.
-- A larger recovery partition, and `winget` working on the installed PC.
 - The last checks on real hardware: BitLocker with the kit's script, and restoring the build
   inputs from the stick.
 - Windows in another display language. Today the build refuses one.
